@@ -1,8 +1,12 @@
 import {
   STORAGE_SNAPSHOT_VERSION,
   storageSnapshotSchema,
-  type ItemRecord,
+  type ExerciseRecord,
+  type SessionExercise,
+  type SessionSet,
   type StorageSnapshot,
+  type WorkoutSession,
+  type WorkoutTemplate,
 } from '@branz/contracts';
 import {
   createSnapshotEngine,
@@ -11,22 +15,24 @@ import {
   type SnapshotTransportCapability,
 } from '@branz/local-first/snapshot';
 import { APP_ERROR_CODES, AppError } from '../app-error';
-import type { Storage } from '../storage';
+import type { SnapshotContents, Storage } from '../storage';
 
 export type { SnapshotKeyPolicy, SnapshotTransportCapability };
 
-export const EMPTY_SNAPSHOT_WARNING = 'This snapshot contains no items.';
+export const EMPTY_SNAPSHOT_WARNING = 'This snapshot contains no workout data.';
 
-export const NO_ACTIVE_ITEMS_WARNING =
-  'This snapshot contains no active items.';
+export const NO_ACTIVE_WORKOUTS_WARNING =
+  'This snapshot contains no active templates or sessions.';
 
 export const FUTURE_SNAPSHOT_ERROR =
   'This snapshot contains records dated in the future. Check the device clock and try again.';
 
 export interface SnapshotCounts {
-  readonly items: number;
-  readonly active: number;
-  readonly archived: number;
+  readonly exercises: number;
+  readonly customExercises: number;
+  readonly templates: number;
+  readonly activeSessions: number;
+  readonly completedSessions: number;
 }
 
 export interface SnapshotChanges {
@@ -100,7 +106,24 @@ function canonicalJson(value: unknown): string {
     .join(',')}}`;
 }
 
-function preferItem(candidate: ItemRecord, current: ItemRecord): boolean {
+interface VersionedRecord {
+  readonly id: string;
+  readonly updatedAt: string;
+}
+
+function isTombstone(record: unknown): boolean {
+  return (
+    typeof record === 'object' &&
+    record !== null &&
+    'deletedAt' in record &&
+    (record as { readonly deletedAt: unknown }).deletedAt !== null
+  );
+}
+
+function preferRecord<T extends VersionedRecord>(
+  candidate: T,
+  current: T,
+): boolean {
   const candidateTime = Date.parse(candidate.updatedAt);
   const currentTime = Date.parse(current.updatedAt);
   if (
@@ -110,34 +133,70 @@ function preferItem(candidate: ItemRecord, current: ItemRecord): boolean {
   ) {
     return candidateTime > currentTime;
   }
-  const candidateTombstone = candidate.deletedAt !== null;
-  const currentTombstone = current.deletedAt !== null;
+  const candidateTombstone = isTombstone(candidate);
+  const currentTombstone = isTombstone(current);
   if (candidateTombstone !== currentTombstone) {
     return candidateTombstone;
   }
   return canonicalJson(candidate) > canonicalJson(current);
 }
 
-function compareItems(left: ItemRecord, right: ItemRecord): number {
+function compareById(left: VersionedRecord, right: VersionedRecord): number {
   if (left.id === right.id) {
     return 0;
   }
   return left.id < right.id ? -1 : 1;
 }
 
-function dedupeItems(items: readonly ItemRecord[]): ItemRecord[] {
-  const byId = new Map<string, ItemRecord>();
-  for (const item of items) {
-    const existing = byId.get(item.id);
-    if (!existing || preferItem(item, existing)) {
-      byId.set(item.id, item);
+function dedupeRecords<T extends VersionedRecord>(records: readonly T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const record of records) {
+    const existing = byId.get(record.id);
+    if (!existing || preferRecord(record, existing)) {
+      byId.set(record.id, record);
     }
   }
-  return [...byId.values()].sort(compareItems);
+  return [...byId.values()].sort(compareById);
 }
 
-function assertNoFutureItems(
-  items: readonly ItemRecord[],
+function preferActiveSession(
+  candidate: WorkoutSession,
+  current: WorkoutSession,
+): boolean {
+  const candidateStarted = Date.parse(candidate.startedAt);
+  const currentStarted = Date.parse(current.startedAt);
+  if (
+    Number.isFinite(candidateStarted) &&
+    Number.isFinite(currentStarted) &&
+    candidateStarted !== currentStarted
+  ) {
+    return candidateStarted > currentStarted;
+  }
+  return preferRecord(candidate, current);
+}
+
+function retainMostRecentActiveSession(
+  sessions: readonly WorkoutSession[],
+): WorkoutSession[] {
+  let active: WorkoutSession | null = null;
+  for (const session of sessions) {
+    if (session.status !== 'active') {
+      continue;
+    }
+    if (!active || preferActiveSession(session, active)) {
+      active = session;
+    }
+  }
+  if (!active) {
+    return [...sessions];
+  }
+  return sessions.filter(
+    (session) => session.status !== 'active' || session.id === active.id,
+  );
+}
+
+function assertNoFutureTimestamps(
+  snapshot: StorageSnapshot,
   options: SnapshotValidationOptions,
 ): void {
   const { now } = options;
@@ -145,17 +204,31 @@ function assertNoFutureItems(
     return;
   }
   const nowTime = now.getTime();
-  for (const item of items) {
-    for (const timestamp of [item.createdAt, item.updatedAt, item.deletedAt]) {
-      if (timestamp !== null && Date.parse(timestamp) > nowTime) {
-        throw new InvalidSnapshotError(FUTURE_SNAPSHOT_ERROR);
-      }
+  const timestamps: string[] = [];
+  for (const exercise of snapshot.exercises) {
+    timestamps.push(exercise.createdAt, exercise.updatedAt);
+  }
+  for (const template of snapshot.workoutTemplates) {
+    timestamps.push(template.createdAt, template.updatedAt);
+    if (template.deletedAt !== null) {
+      timestamps.push(template.deletedAt);
+    }
+  }
+  for (const session of snapshot.workoutSessions) {
+    timestamps.push(session.startedAt, session.updatedAt);
+    if (session.completedAt !== null) {
+      timestamps.push(session.completedAt);
+    }
+  }
+  for (const timestamp of timestamps) {
+    if (Date.parse(timestamp) > nowTime) {
+      throw new InvalidSnapshotError(FUTURE_SNAPSHOT_ERROR);
     }
   }
 }
 
 /**
- * Validates a snapshot payload. When `options.now` is supplied, item
+ * Validates a snapshot payload. When `options.now` is supplied, record
  * timestamps later than `now` are rejected; otherwise that check is skipped.
  */
 export function validateSnapshot(
@@ -166,7 +239,7 @@ export function validateSnapshot(
   if (!parsed.success) {
     throw new InvalidSnapshotError();
   }
-  assertNoFutureItems(parsed.data.items, options);
+  assertNoFutureTimestamps(parsed.data, options);
   return parsed.data;
 }
 
@@ -174,18 +247,36 @@ export function normalizeSnapshot(
   snapshot: StorageSnapshot,
   options: SnapshotValidationOptions = {},
 ): StorageSnapshot {
-  assertNoFutureItems(snapshot.items, options);
-  return { ...snapshot, items: dedupeItems(snapshot.items) };
+  assertNoFutureTimestamps(snapshot, options);
+  return {
+    version: snapshot.version,
+    exportedAt: snapshot.exportedAt,
+    exercises: dedupeRecords(snapshot.exercises),
+    workoutTemplates: dedupeRecords(snapshot.workoutTemplates),
+    workoutSessions: dedupeRecords(snapshot.workoutSessions),
+  };
 }
 
 export function snapshotsEqual(
   left: StorageSnapshot,
   right: StorageSnapshot,
 ): boolean {
+  if (left.version !== right.version) {
+    return false;
+  }
+  const normalizedLeft = normalizeSnapshot(left);
+  const normalizedRight = normalizeSnapshot(right);
   return (
-    left.version === right.version &&
-    canonicalJson(normalizeSnapshot(left).items) ===
-      canonicalJson(normalizeSnapshot(right).items)
+    canonicalJson({
+      exercises: normalizedLeft.exercises,
+      workoutTemplates: normalizedLeft.workoutTemplates,
+      workoutSessions: normalizedLeft.workoutSessions,
+    }) ===
+    canonicalJson({
+      exercises: normalizedRight.exercises,
+      workoutTemplates: normalizedRight.workoutTemplates,
+      workoutSessions: normalizedRight.workoutSessions,
+    })
   );
 }
 
@@ -205,32 +296,97 @@ export function reconcileSnapshots(
   return {
     version: STORAGE_SNAPSHOT_VERSION,
     exportedAt: laterExportedAt(local.exportedAt, incoming.exportedAt),
-    items: dedupeItems([...local.items, ...incoming.items]),
+    exercises: dedupeRecords([...local.exercises, ...incoming.exercises]),
+    workoutTemplates: dedupeRecords([
+      ...local.workoutTemplates,
+      ...incoming.workoutTemplates,
+    ]),
+    workoutSessions: retainMostRecentActiveSession(
+      dedupeRecords([...local.workoutSessions, ...incoming.workoutSessions]),
+    ),
   };
 }
 
 export function snapshotCounts(snapshot: StorageSnapshot): SnapshotCounts {
-  let active = 0;
-  for (const item of snapshot.items) {
-    if (item.deletedAt === null) {
-      active += 1;
+  let customExercises = 0;
+  for (const exercise of snapshot.exercises) {
+    if (exercise.isCustom) {
+      customExercises += 1;
+    }
+  }
+  let templates = 0;
+  for (const template of snapshot.workoutTemplates) {
+    if (template.deletedAt === null) {
+      templates += 1;
+    }
+  }
+  let activeSessions = 0;
+  let completedSessions = 0;
+  for (const session of snapshot.workoutSessions) {
+    if (session.status === 'active') {
+      activeSessions += 1;
+    } else {
+      completedSessions += 1;
     }
   }
   return {
-    items: snapshot.items.length,
-    active,
-    archived: snapshot.items.length - active,
+    exercises: snapshot.exercises.length,
+    customExercises,
+    templates,
+    activeSessions,
+    completedSessions,
   };
 }
 
-function pickItemForTransport(item: ItemRecord): ItemRecord {
+function pickExercise(exercise: ExerciseRecord): ExerciseRecord {
   return {
-    id: item.id,
-    name: item.name,
-    notes: item.notes,
-    createdAt: item.createdAt,
-    updatedAt: item.updatedAt,
-    deletedAt: item.deletedAt,
+    id: exercise.id,
+    name: exercise.name,
+    nameKey: exercise.nameKey,
+    isCustom: exercise.isCustom,
+    createdAt: exercise.createdAt,
+    updatedAt: exercise.updatedAt,
+  };
+}
+
+function pickTemplate(template: WorkoutTemplate): WorkoutTemplate {
+  return {
+    id: template.id,
+    name: template.name,
+    exerciseIds: [...template.exerciseIds],
+    createdAt: template.createdAt,
+    updatedAt: template.updatedAt,
+    deletedAt: template.deletedAt,
+  };
+}
+
+function pickSet(set: SessionSet): SessionSet {
+  return {
+    id: set.id,
+    weight: set.weight,
+    reps: set.reps,
+    parentSetId: set.parentSetId,
+  };
+}
+
+function pickSessionExercise(exercise: SessionExercise): SessionExercise {
+  return {
+    id: exercise.id,
+    exerciseId: exercise.exerciseId,
+    sets: exercise.sets.map(pickSet),
+  };
+}
+
+function pickSession(session: WorkoutSession): WorkoutSession {
+  return {
+    id: session.id,
+    templateId: session.templateId,
+    name: session.name,
+    status: session.status,
+    startedAt: session.startedAt,
+    completedAt: session.completedAt,
+    updatedAt: session.updatedAt,
+    exercises: session.exercises.map(pickSessionExercise),
   };
 }
 
@@ -245,59 +401,111 @@ export function forTransport(
   if (!parsed.success) {
     throw new InvalidSnapshotError();
   }
-  const { version, exportedAt, items } = parsed.data;
+  const { version, exportedAt, exercises, workoutTemplates, workoutSessions } =
+    parsed.data;
   return {
     version,
     exportedAt,
-    items: items.map(pickItemForTransport),
+    exercises: exercises.map(pickExercise),
+    workoutTemplates: workoutTemplates.map(pickTemplate),
+    workoutSessions: workoutSessions.map(pickSession),
   };
 }
 
-function countChanges(
-  localItems: readonly ItemRecord[],
-  incomingItems: readonly ItemRecord[],
-): SnapshotChanges {
-  const localById = new Map(localItems.map((item) => [item.id, item]));
-  const incomingIds = new Set(incomingItems.map((item) => item.id));
-  let added = 0;
-  let updated = 0;
-  let unchanged = 0;
-  let tombstones = 0;
-
-  for (const incoming of incomingItems) {
-    if (incoming.deletedAt !== null) {
-      tombstones += 1;
-    }
-    const local = localById.get(incoming.id);
-    if (!local) {
-      added += 1;
-      continue;
-    }
-    if (canonicalJson(local) === canonicalJson(incoming)) {
-      unchanged += 1;
-    } else {
-      updated += 1;
-    }
-  }
-
-  let removed = 0;
-  for (const local of localItems) {
-    if (!incomingIds.has(local.id)) {
-      removed += 1;
-    }
-  }
-
-  return { added, updated, unchanged, removed, tombstones };
+interface ChangeAccumulator {
+  added: number;
+  updated: number;
+  unchanged: number;
+  removed: number;
+  tombstones: number;
 }
 
-function stageWarnings(items: readonly ItemRecord[]): string[] {
-  if (items.length === 0) {
+function accumulateChanges<T extends { readonly id: string }>(
+  accumulator: ChangeAccumulator,
+  local: readonly T[],
+  incoming: readonly T[],
+  isTombstoneRecord: (record: T) => boolean = () => false,
+): void {
+  const localById = new Map(local.map((record) => [record.id, record]));
+  const incomingIds = new Set(incoming.map((record) => record.id));
+
+  for (const record of incoming) {
+    if (isTombstoneRecord(record)) {
+      accumulator.tombstones += 1;
+    }
+    const existing = localById.get(record.id);
+    if (!existing) {
+      accumulator.added += 1;
+      continue;
+    }
+    if (canonicalJson(existing) === canonicalJson(record)) {
+      accumulator.unchanged += 1;
+    } else {
+      accumulator.updated += 1;
+    }
+  }
+
+  for (const record of local) {
+    if (!incomingIds.has(record.id)) {
+      accumulator.removed += 1;
+    }
+  }
+}
+
+function countChanges(
+  local: StorageSnapshot,
+  incoming: StorageSnapshot,
+): SnapshotChanges {
+  const accumulator: ChangeAccumulator = {
+    added: 0,
+    updated: 0,
+    unchanged: 0,
+    removed: 0,
+    tombstones: 0,
+  };
+  accumulateChanges(accumulator, local.exercises, incoming.exercises);
+  accumulateChanges(
+    accumulator,
+    local.workoutTemplates,
+    incoming.workoutTemplates,
+    (template) => template.deletedAt !== null,
+  );
+  accumulateChanges(
+    accumulator,
+    local.workoutSessions,
+    incoming.workoutSessions,
+  );
+  return accumulator;
+}
+
+function stageWarnings(snapshot: StorageSnapshot): string[] {
+  const empty =
+    snapshot.exercises.length === 0 &&
+    snapshot.workoutTemplates.length === 0 &&
+    snapshot.workoutSessions.length === 0;
+  if (empty) {
     return [EMPTY_SNAPSHOT_WARNING];
   }
-  if (!items.some((item) => item.deletedAt === null)) {
-    return [NO_ACTIVE_ITEMS_WARNING];
+  const hasActiveWorkouts =
+    snapshot.workoutTemplates.some((template) => template.deletedAt === null) ||
+    snapshot.workoutSessions.length > 0;
+  if (!hasActiveWorkouts) {
+    return [NO_ACTIVE_WORKOUTS_WARNING];
   }
   return [];
+}
+
+function snapshotOfContents(
+  contents: SnapshotContents,
+  exportedAt: string,
+): StorageSnapshot {
+  return normalizeSnapshot({
+    version: STORAGE_SNAPSHOT_VERSION,
+    exportedAt,
+    exercises: contents.exercises,
+    workoutTemplates: contents.workoutTemplates,
+    workoutSessions: contents.workoutSessions,
+  });
 }
 
 export function createSnapshotService(
@@ -318,34 +526,30 @@ export function createSnapshotService(
       normalizeSnapshot(snapshot, { now: context.now }),
     exportLocal: async (exportedAt) => {
       const contents = await storage.snapshot.readAll();
-      return normalizeSnapshot({
-        version: STORAGE_SNAPSHOT_VERSION,
-        exportedAt,
-        items: contents.items,
-      });
+      return snapshotOfContents(contents, exportedAt);
     },
     equal: snapshotsEqual,
     reconcile: reconcileSnapshots,
     forTransport,
     replaceLocal: (snapshot, writeOptions) =>
       storage.snapshot.replaceAll(
-        { items: snapshot.items },
+        {
+          exercises: snapshot.exercises,
+          workoutTemplates: snapshot.workoutTemplates,
+          workoutSessions: snapshot.workoutSessions,
+        },
         { origin: writeOptions.origin },
       ),
     stage: async (snapshot) => {
       const contents = await storage.snapshot.readAll();
-      const local = normalizeSnapshot({
-        version: STORAGE_SNAPSHOT_VERSION,
-        exportedAt: snapshot.exportedAt,
-        items: contents.items,
-      });
+      const local = snapshotOfContents(contents, snapshot.exportedAt);
 
       return {
         snapshot,
         counts: snapshotCounts(snapshot),
         localCounts: snapshotCounts(local),
-        changes: countChanges(local.items, snapshot.items),
-        warnings: stageWarnings(snapshot.items),
+        changes: countChanges(local, snapshot),
+        warnings: stageWarnings(snapshot),
       };
     },
     outcome: (snapshot) => ({

@@ -1,61 +1,77 @@
-import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+import { BUILT_IN_EXERCISES } from '../src/core/gym/seed';
 import { openAsUser } from './support';
 
-const restoreSnapshot = {
+const SEEDED_EXERCISE_COUNT = BUILT_IN_EXERCISES.length;
+const IMPORTED_EXERCISE_ID = '11111111-1111-4111-8111-111111111111';
+const IMPORTED_TEMPLATE_ID = '22222222-2222-4222-8222-222222222222';
+
+const importedSnapshot = {
   version: 1,
   exportedAt: '2020-01-01T00:00:00.000Z',
-  items: [
+  exercises: [
     {
-      id: '22222222-2222-4222-8222-222222222222',
-      name: 'Imported item',
-      notes: '',
+      id: IMPORTED_EXERCISE_ID,
+      name: 'Imported Curl',
+      nameKey: 'imported curl',
+      isCustom: true,
+      createdAt: '2020-01-01T00:00:00.000Z',
+      updatedAt: '2020-01-01T00:00:00.000Z',
+    },
+  ],
+  workoutTemplates: [
+    {
+      id: IMPORTED_TEMPLATE_ID,
+      name: 'Imported Push',
+      exerciseIds: [IMPORTED_EXERCISE_ID],
       createdAt: '2020-01-01T00:00:00.000Z',
       updatedAt: '2020-01-01T00:00:00.000Z',
       deletedAt: null,
     },
   ],
+  workoutSessions: [
+    {
+      id: '33333333-3333-4333-8333-333333333333',
+      templateId: IMPORTED_TEMPLATE_ID,
+      name: 'Imported Push',
+      status: 'active',
+      startedAt: '2020-01-01T01:00:00.000Z',
+      completedAt: null,
+      updatedAt: '2020-01-01T01:00:00.000Z',
+      exercises: [
+        {
+          id: '44444444-4444-4444-8444-444444444444',
+          exerciseId: IMPORTED_EXERCISE_ID,
+          sets: [
+            {
+              id: '55555555-5555-4555-8555-555555555555',
+              weight: null,
+              reps: null,
+              parentSetId: null,
+            },
+          ],
+        },
+      ],
+    },
+  ],
 };
 
-test('exports a backup and restores it after local changes', async ({
-  page,
-}) => {
-  await openAsUser(page);
-  const activeItems = page.getByRole('list', { name: 'Active items' });
-  const archivedItems = page.getByRole('list', { name: 'Archived items' });
+const IMPORTED_SUMMARY =
+  'Incoming backup: 1 exercise (1 custom), 1 template, 1 active and 0 completed sessions.';
 
-  await page
-    .getByRole('textbox', { name: 'Name', exact: true })
-    .fill('Keep me');
-  await page.getByRole('button', { name: 'Add item' }).click();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Keep me', level: 3 }),
-  ).toBeVisible();
+async function importBackupFile(page: Page, snapshot: unknown) {
+  await page.getByLabel('Import backup file').setInputFiles({
+    name: 'backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(snapshot)),
+  });
+}
 
-  await page
-    .getByRole('textbox', { name: 'Name', exact: true })
-    .fill('Archived');
-  await page.getByRole('button', { name: 'Add item' }).click();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Archived', level: 3 }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Delete Archived' }).click();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Archived', level: 3 }),
-  ).toHaveCount(0);
-
-  await page
-    .getByRole('switch', { name: 'Expand archived items by default' })
-    .check();
-  await expect(
-    archivedItems.getByRole('heading', { name: 'Archived', level: 3 }),
-  ).toBeVisible();
-
+async function exportSnapshot(page: Page) {
   await page.goto('./account/');
-  const exportButton = page.getByRole('button', { name: 'Export backup' });
-  await expect(exportButton).toBeVisible();
-
   const downloadPromise = page.waitForEvent('download');
-  await exportButton.click();
+  await page.getByRole('button', { name: 'Export backup' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('twig-lift-snapshot.json');
   const backupPath = await download.path();
@@ -63,81 +79,64 @@ test('exports a backup and restores it after local changes', async ({
   if (!backupPath) {
     throw new Error('Expected a downloaded backup path');
   }
+  return JSON.parse(await readFile(backupPath, 'utf8')) as Record<
+    string,
+    unknown
+  >;
+}
 
-  await page.goto('./home/');
-  await page.getByRole('button', { name: 'Edit Keep me' }).click();
-  await page
-    .getByRole('textbox', { name: 'Edit name', exact: true })
-    .fill('Changed');
-  await page.getByRole('button', { name: 'Save Keep me' }).click();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Changed', level: 3 }),
-  ).toBeVisible();
-
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Extra');
-  await page.getByRole('button', { name: 'Add item' }).click();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Extra', level: 3 }),
-  ).toBeVisible();
+test('exports a backup and restores it after local changes', async ({
+  page,
+}) => {
+  await openAsUser(page);
+  const initial = await exportSnapshot(page);
+  expect(initial.version).toBe(1);
+  expect(initial.exportedAt).toEqual(expect.any(String));
+  expect(initial.exercises).toHaveLength(SEEDED_EXERCISE_COUNT);
+  expect(initial.workoutTemplates).toEqual([]);
+  expect(initial.workoutSessions).toEqual([]);
 
   await page.goto('./account/');
-  const importInput = page.getByLabel('Import backup file');
   const dialog = page.getByRole('dialog');
-
-  await importInput.setInputFiles(backupPath);
+  await importBackupFile(page, importedSnapshot);
   await expect(dialog).toBeVisible();
   await expect(
     dialog.getByRole('heading', { name: 'Restore snapshot?' }),
   ).toBeVisible();
-  await expect(dialog.getByText('1 active and 1 archived')).toBeVisible();
-  await expect(dialog.getByText('Updated: 1')).toBeVisible();
-  await expect(dialog.getByText('Unchanged: 1')).toBeVisible();
-  await expect(dialog.getByText('Removed: 1')).toBeVisible();
+  await expect(dialog.getByText(IMPORTED_SUMMARY)).toBeVisible();
+  await expect(
+    dialog.getByText(
+      'Restoring replaces all local workout data on this device. Device settings are not changed.',
+    ),
+  ).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
-
-  await page.goto('./home/');
-  await expect(
-    activeItems.getByRole('heading', { name: 'Changed', level: 3 }),
-  ).toBeVisible();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Extra', level: 3 }),
-  ).toBeVisible();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Keep me', level: 3 }),
-  ).toHaveCount(0);
+  const afterCancel = await exportSnapshot(page);
+  expect(afterCancel.workoutTemplates).toEqual([]);
 
   await page.goto('./account/');
-  await importInput.setInputFiles(backupPath);
+  await importBackupFile(page, importedSnapshot);
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Replace data' }).click();
   await expect(dialog).toBeHidden();
+  await expect(page.getByText('Backup restored.')).toBeVisible();
 
-  await page.goto('./home/');
-  await expect(
-    activeItems.getByRole('heading', { name: 'Keep me', level: 3 }),
-  ).toBeVisible();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Changed', level: 3 }),
-  ).toHaveCount(0);
-  await expect(
-    activeItems.getByRole('heading', { name: 'Extra', level: 3 }),
-  ).toHaveCount(0);
-  await expect(
-    archivedItems.getByRole('heading', { name: 'Archived', level: 3 }),
-  ).toBeVisible();
+  const restored = await exportSnapshot(page);
+  expect(restored.exercises).toEqual(importedSnapshot.exercises);
+  expect(restored.workoutTemplates).toEqual(importedSnapshot.workoutTemplates);
+  expect(restored.workoutSessions).toEqual(importedSnapshot.workoutSessions);
 
   await page.reload();
   await expect(
-    activeItems.getByRole('heading', { name: 'Keep me', level: 3 }),
+    page.getByRole('button', { name: 'Export backup' }),
   ).toBeVisible();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Changed', level: 3 }),
-  ).toHaveCount(0);
-  await expect(
-    archivedItems.getByRole('heading', { name: 'Archived', level: 3 }),
-  ).toBeVisible();
+  const afterReload = await exportSnapshot(page);
+  expect(afterReload.exercises).toEqual(importedSnapshot.exercises);
+  expect(afterReload.workoutTemplates).toEqual(
+    importedSnapshot.workoutTemplates,
+  );
+  expect(afterReload.workoutSessions).toEqual(importedSnapshot.workoutSessions);
 });
 
 test('copies and restores a transfer code through the clipboard', async ({
@@ -148,14 +147,6 @@ test('copies and restores a transfer code through the clipboard', async ({
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
     origin: new URL(page.url()).origin,
   });
-
-  const nameInput = page.getByRole('textbox', { name: 'Name', exact: true });
-  const activeItems = page.getByRole('list', { name: 'Active items' });
-  await nameInput.fill('Copied item');
-  await page.getByRole('button', { name: 'Add item' }).click();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Copied item', level: 3 }),
-  ).toBeVisible();
 
   await page.goto('./account/');
   const codeField = page.getByRole('textbox', { name: 'Transfer code' });
@@ -180,32 +171,27 @@ test('copies and restores a transfer code through the clipboard', async ({
   );
   expect(clipboardCode.startsWith('twiglift1.')).toBe(true);
 
-  await page.goto('./home/');
-  await nameInput.fill('Local extra');
-  await page.getByRole('button', { name: 'Add item' }).click();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Local extra', level: 3 }),
-  ).toBeVisible();
-
-  await page.goto('./account/');
-  await pasteButton.click();
   const dialog = page.getByRole('dialog');
+  await importBackupFile(page, importedSnapshot);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Replace data' }).click();
+  await expect(dialog).toBeHidden();
+
+  await pasteButton.click();
   await expect(dialog).toBeVisible();
   await expect(
-    dialog.getByRole('heading', { name: 'Restore snapshot?' }),
+    dialog.getByText(
+      `Incoming backup: ${SEEDED_EXERCISE_COUNT} exercises (0 custom), 0 templates, 0 active and 0 completed sessions.`,
+    ),
   ).toBeVisible();
-  await expect(dialog.getByText('1 active and 0 archived')).toBeVisible();
   await dialog.getByRole('button', { name: 'Replace data' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Transfer code restored.')).toBeVisible();
 
-  await page.goto('./home/');
-  await expect(
-    activeItems.getByRole('heading', { name: 'Copied item', level: 3 }),
-  ).toBeVisible();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Local extra', level: 3 }),
-  ).toHaveCount(0);
+  const restored = await exportSnapshot(page);
+  expect(restored.exercises).toHaveLength(SEEDED_EXERCISE_COUNT);
+  expect(restored.workoutTemplates).toEqual([]);
+  expect(restored.workoutSessions).toEqual([]);
 });
 
 test('reports friendly errors for invalid backup files without opening the dialog', async ({
@@ -283,7 +269,7 @@ test('disables transfer controls while a backup import is staging', async ({
   await page.getByLabel('Import backup file').setInputFiles({
     name: 'backup.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(restoreSnapshot)),
+    buffer: Buffer.from(JSON.stringify(importedSnapshot)),
   });
   await page.waitForFunction(() => {
     return (window as unknown as { __backupReadGate: { started: boolean } })
@@ -313,7 +299,7 @@ test('disables transfer controls while a backup import is staging', async ({
     dialog.getByRole('heading', { name: 'Restore snapshot?' }),
   ).toBeVisible();
   await expect(dialog.getByText('Backup file')).toBeVisible();
-  await expect(dialog.getByText('1 active and 0 archived')).toBeVisible();
+  await expect(dialog.getByText(IMPORTED_SUMMARY)).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();

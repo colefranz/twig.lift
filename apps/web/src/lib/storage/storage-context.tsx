@@ -9,8 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  invalidatesItemsOnSnapshotApplied,
-  invalidatesItemsOnWrite,
+  invalidatesGymOnSnapshotApplied,
+  invalidatesGymOnWrite,
 } from './query-sync';
 import {
   StorageUnavailableError,
@@ -49,11 +49,8 @@ export function StorageProvider({ children }: { children: ReactNode }) {
         if (cancelled) {
           return;
         }
-        unsubscribeWrites = invalidatesItemsOnWrite(
-          runtime.storage,
-          queryClient,
-        );
-        unsubscribeApplied = invalidatesItemsOnSnapshotApplied(
+        unsubscribeWrites = invalidatesGymOnWrite(runtime.storage, queryClient);
+        unsubscribeApplied = invalidatesGymOnSnapshotApplied(
           runtime.snapshot,
           queryClient,
         );

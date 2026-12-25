@@ -48,12 +48,10 @@ describe('browser settings store', () => {
     const storage = createFakeStorage();
     const store = createBrowserSettingsStore({ storage });
 
-    store.write({ showArchivedByDefault: true });
+    store.write({});
 
-    expect(storage.values.get(SETTINGS_KEY)).toBe(
-      JSON.stringify({ showArchivedByDefault: true }),
-    );
-    expect(store.read()).toEqual({ showArchivedByDefault: true });
+    expect(storage.values.get(SETTINGS_KEY)).toBe(JSON.stringify({}));
+    expect(store.read()).toEqual({});
   });
 
   it('falls back to defaults for corrupt or invalid stored values', () => {
@@ -62,7 +60,7 @@ describe('browser settings store', () => {
     });
     const invalid = createBrowserSettingsStore({
       storage: createFakeStorage({
-        [SETTINGS_KEY]: JSON.stringify({ showArchivedByDefault: 'yes' }),
+        [SETTINGS_KEY]: JSON.stringify({ unknown: true }),
       }),
     });
 
@@ -97,9 +95,7 @@ describe('browser settings store', () => {
     const store = createBrowserSettingsStore();
 
     expect(store.read()).toEqual(defaultSettings);
-    const error = captureError(() =>
-      store.write({ showArchivedByDefault: true }),
-    );
+    const error = captureError(() => store.write({}));
     expect(error).toMatchObject({ reason: 'storage-unavailable' });
   });
 
@@ -113,16 +109,14 @@ describe('browser settings store', () => {
     const store = createBrowserSettingsStore();
 
     expect(store.read()).toEqual(defaultSettings);
-    const error = captureError(() =>
-      store.write({ showArchivedByDefault: true }),
-    );
+    const error = captureError(() => store.write({}));
     expect(error).toMatchObject({ reason: 'storage-unavailable', cause });
   });
 
   it('resets back to defaults', () => {
     const storage = createFakeStorage();
     const store = createBrowserSettingsStore({ storage });
-    store.write({ showArchivedByDefault: true });
+    store.write({});
 
     store.reset();
 

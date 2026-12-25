@@ -1,16 +1,22 @@
 import 'fake-indexeddb/auto';
-import type { ItemRecord } from '@branz/contracts';
+import { normalizeExerciseName, type ExerciseRecord } from '@branz/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Storage, StorageWriteEvent } from '../ports';
+import type { SnapshotContents, Storage, StorageWriteEvent } from '../ports';
 import {
   DATABASE_NAME,
   createAppDatabase,
   type AppDatabaseOptions,
 } from './database';
 import { createIndexedDbStorage, createStorageFromDatabase } from './storage';
-import { V1_ITEMS_FIXTURE } from './v1-fixture';
+import { V1_GYM_FIXTURE } from './v1-fixture';
 
 const cleanups: Array<() => Promise<void>> = [];
+
+const GYM_STORE_NAMES = [
+  'exercises',
+  'workoutTemplates',
+  'workoutSessions',
+] as const;
 
 function databaseName(): string {
   return `twig-lift-storage-test-${crypto.randomUUID()}`;
@@ -54,9 +60,40 @@ function deferred() {
   return { promise, resolve };
 }
 
-function sorted<T extends { id: string }>(records: readonly T[]): T[] {
-  return [...records].sort((left, right) => left.id.localeCompare(right.id));
+const customExercise = V1_GYM_FIXTURE.exercises[0]!;
+const builtInExercise = V1_GYM_FIXTURE.exercises[1]!;
+const liveTemplate = V1_GYM_FIXTURE.workoutTemplates[0]!;
+const deletedTemplate = V1_GYM_FIXTURE.workoutTemplates[1]!;
+const activeSession = V1_GYM_FIXTURE.workoutSessions[0]!;
+const completedSession = V1_GYM_FIXTURE.workoutSessions[1]!;
+
+async function writeGymFixture(
+  storage: Storage,
+  contents: SnapshotContents = V1_GYM_FIXTURE,
+): Promise<void> {
+  await storage.gym.write(async (writer) => {
+    for (const exercise of contents.exercises) {
+      await writer.exercises.put(exercise);
+    }
+    for (const template of contents.workoutTemplates) {
+      await writer.workoutTemplates.put(template);
+    }
+    for (const session of contents.workoutSessions) {
+      await writer.workoutSessions.put(session);
+    }
+  });
 }
+
+const EMPTY_CONTENTS: SnapshotContents = {
+  exercises: [],
+  workoutTemplates: [],
+  workoutSessions: [],
+};
+
+const ALL_STORES_EVENT = {
+  stores: [...GYM_STORE_NAMES],
+  origin: 'local',
+} as const;
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -66,87 +103,134 @@ afterEach(async () => {
 });
 
 describe('indexed-db storage', () => {
-  it('round-trips items through put, get, and list', async () => {
+  it('round-trips gym records and indexes through read and write', async () => {
     const storage = trackStorage();
-    const [active, deleted] = V1_ITEMS_FIXTURE;
+    await writeGymFixture(storage);
 
-    await storage.items.write(async (writer) => {
-      await writer.put(active!);
-      await writer.put(deleted!);
-    });
-
-    const result = await storage.items.read(async (reader) => ({
-      all: await reader.list(),
-      byId: await reader.get(active!.id),
-      missing: await reader.get('00000000-0000-4000-8000-000000000000'),
+    const result = await storage.gym.read(async (reader) => ({
+      exercises: await reader.exercises.list(),
+      custom: await reader.exercises.get(customExercise.id),
+      byNameKey: await reader.exercises.getByNameKey(
+        normalizeExerciseName('Fixture Curl'),
+      ),
+      missing: await reader.exercises.get('missing'),
+      templates: await reader.workoutTemplates.list(),
+      template: await reader.workoutTemplates.get(liveTemplate.id),
+      sessions: await reader.workoutSessions.list(),
+      active: await reader.workoutSessions.listByStatus('active'),
+      byStarted: await reader.workoutSessions.listByStarted(),
     }));
 
-    expect(sorted(result.all)).toEqual(sorted(V1_ITEMS_FIXTURE));
-    expect(result.byId).toEqual(active);
+    expect(result.exercises).toEqual(V1_GYM_FIXTURE.exercises);
+    expect(result.custom).toEqual(customExercise);
+    expect(result.byNameKey).toEqual(customExercise);
     expect(result.missing).toBeNull();
+    expect(result.templates).toEqual(V1_GYM_FIXTURE.workoutTemplates);
+    expect(result.template).toEqual(liveTemplate);
+    expect(result.sessions).toEqual(V1_GYM_FIXTURE.workoutSessions);
+    expect(result.active).toEqual([activeSession]);
+    expect(result.byStarted).toEqual([completedSession, activeSession]);
+
+    await storage.gym.workoutSessions.write((writer) =>
+      writer.delete(activeSession.id),
+    );
+    expect(
+      await storage.gym.workoutSessions.read((reader) =>
+        reader.listByStatus('active'),
+      ),
+    ).toEqual([]);
   });
 
-  it('lists items ordered by the by_updated index', async () => {
+  it('scopes writes to their store for accurate onWrite events', async () => {
     const storage = trackStorage();
-    const [active, deleted] = V1_ITEMS_FIXTURE;
+    const events = collectWrites(storage);
 
-    await storage.items.write(async (writer) => {
-      await writer.put(deleted!);
-      await writer.put(active!);
-    });
+    await storage.gym.exercises.write((writer) => writer.put(customExercise));
+    await storage.gym.workoutTemplates.write((writer) =>
+      writer.put(liveTemplate),
+    );
+    await storage.gym.workoutSessions.write((writer) =>
+      writer.put(activeSession),
+    );
 
-    const listed = await storage.items.read((reader) => reader.list());
-    expect(listed).toEqual([active, deleted]);
+    expect(events).toEqual([
+      { stores: ['exercises'], origin: 'local' },
+      { stores: ['workoutTemplates'], origin: 'local' },
+      { stores: ['workoutSessions'], origin: 'local' },
+    ]);
+    expect(
+      await storage.gym.exercises.read((reader) =>
+        reader.get(customExercise.id),
+      ),
+    ).toEqual(customExercise);
+    expect(
+      await storage.gym.workoutTemplates.read((reader) =>
+        reader.get(liveTemplate.id),
+      ),
+    ).toEqual(liveTemplate);
+    expect(
+      await storage.gym.workoutSessions.read((reader) =>
+        reader.get(activeSession.id),
+      ),
+    ).toEqual(activeSession);
   });
 
   it('rejects malformed puts without writing or notifying', async () => {
     const storage = trackStorage();
     const events = collectWrites(storage);
     const malformed = {
-      ...V1_ITEMS_FIXTURE[0],
+      ...customExercise,
       createdAt: 'yesterday',
-    } as unknown as ItemRecord;
+    } as unknown as ExerciseRecord;
 
     await expect(
-      storage.items.write((writer) => writer.put(malformed)),
+      storage.gym.exercises.write((writer) => writer.put(malformed)),
     ).rejects.toThrow();
 
-    expect(await storage.items.read((reader) => reader.list())).toEqual([]);
+    expect(await storage.gym.exercises.read((reader) => reader.list())).toEqual(
+      [],
+    );
     expect(events).toEqual([]);
   });
 
-  it('rejects malformed snapshots without replacing stored items or notifying', async () => {
+  it('rejects malformed snapshots without replacing stored records or notifying', async () => {
     const storage = trackStorage();
     const events = collectWrites(storage);
-    await storage.items.write((writer) => writer.put(V1_ITEMS_FIXTURE[0]!));
+    await storage.gym.exercises.write((writer) => writer.put(customExercise));
     const malformed = {
-      ...V1_ITEMS_FIXTURE[1],
+      ...customExercise,
       updatedAt: 'not-a-date',
-    } as unknown as ItemRecord;
+    } as unknown as ExerciseRecord;
 
     await expect(
-      storage.snapshot.replaceAll({ items: [malformed] }),
+      storage.snapshot.replaceAll({
+        exercises: [malformed],
+        workoutTemplates: [liveTemplate],
+        workoutSessions: [],
+      }),
     ).rejects.toThrow();
 
     expect(await storage.snapshot.readAll()).toEqual({
-      items: [V1_ITEMS_FIXTURE[0]],
+      exercises: [customExercise],
+      workoutTemplates: [],
+      workoutSessions: [],
     });
-    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
+    expect(events).toEqual([{ stores: ['exercises'], origin: 'local' }]);
   });
 
-  it('rolls back failed item writes atomically without notifying', async () => {
+  it('rolls back failed gym writes atomically without notifying', async () => {
     const storage = trackStorage();
     const events = collectWrites(storage);
 
     await expect(
-      storage.items.write(async (writer) => {
-        await writer.put(V1_ITEMS_FIXTURE[0]!);
-        await writer.put(V1_ITEMS_FIXTURE[1]!);
+      storage.gym.write(async (writer) => {
+        await writer.exercises.put(customExercise);
+        await writer.workoutTemplates.put(liveTemplate);
         throw new Error('rollback');
       }),
     ).rejects.toThrow('rollback');
 
-    expect(await storage.items.read((reader) => reader.list())).toEqual([]);
+    expect(await storage.snapshot.readAll()).toEqual(EMPTY_CONTENTS);
     expect(events).toEqual([]);
   });
 
@@ -154,25 +238,24 @@ describe('indexed-db storage', () => {
     const storage = trackStorage();
     const events = collectWrites(storage);
 
-    await storage.items.write(async (writer) => {
-      await writer.put(V1_ITEMS_FIXTURE[0]!);
-      await writer.put(V1_ITEMS_FIXTURE[1]!);
-    });
-    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
+    await writeGymFixture(storage);
+    expect(events).toEqual([ALL_STORES_EVENT]);
 
-    await storage.items.read((reader) => reader.list());
+    await storage.gym.read((reader) => reader.exercises.list());
     await storage.snapshot.readAll();
-    await storage.items
+    await storage.gym
       .write(async (writer) => {
-        await writer.put({
-          ...V1_ITEMS_FIXTURE[0]!,
+        await writer.exercises.put({
+          ...customExercise,
           id: '44444444-4444-4444-8444-444444444444',
+          name: 'Rollback exercise',
+          nameKey: normalizeExerciseName('Rollback exercise'),
         });
         throw new Error('rollback');
       })
       .catch(() => undefined);
 
-    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
+    expect(events).toEqual([ALL_STORES_EVENT]);
   });
 
   it('exposes an injected monotonic clock reflected in records', async () => {
@@ -182,105 +265,123 @@ describe('indexed-db storage', () => {
       now: () => fixed,
       createId: () => fixedId,
     });
-    const item: ItemRecord = {
+    const exercise: ExerciseRecord = {
       id: storage.clock.createId(),
-      name: 'Clock item',
-      notes: '',
+      name: 'Clock exercise',
+      nameKey: normalizeExerciseName('Clock exercise'),
+      isCustom: true,
       createdAt: storage.clock.nextTimestamp(),
       updatedAt: storage.clock.nextTimestamp(),
-      deletedAt: null,
     };
 
-    await storage.items.write((writer) => writer.put(item));
+    await storage.gym.exercises.write((writer) => writer.put(exercise));
 
     expect(storage.clock.now()).toEqual(fixed);
-    expect(item.createdAt).toBe('2026-12-01T10:00:00.000Z');
-    expect(item.updatedAt).toBe('2026-12-01T10:00:00.001Z');
-    expect(await storage.items.read((reader) => reader.get(fixedId))).toEqual(
-      item,
-    );
+    expect(exercise.createdAt).toBe('2026-12-01T10:00:00.000Z');
+    expect(exercise.updatedAt).toBe('2026-12-01T10:00:00.001Z');
+    expect(
+      await storage.gym.exercises.read((reader) => reader.get(fixedId)),
+    ).toEqual(exercise);
   });
 
-  it('replaces snapshot contents removing stale records and preserving tombstones', async () => {
+  it('replaces snapshot contents across all stores and preserves tombstones', async () => {
     const storage = trackStorage();
-    const [active, deleted] = V1_ITEMS_FIXTURE;
-    const stale: ItemRecord = {
-      ...active!,
+    const stale: ExerciseRecord = {
+      ...customExercise,
       id: '55555555-5555-4555-8555-555555555555',
-      name: 'Stale item',
+      name: 'Stale exercise',
+      nameKey: normalizeExerciseName('Stale exercise'),
       updatedAt: '2026-01-04T00:00:00.000Z',
     };
 
-    await storage.items.write(async (writer) => {
-      await writer.put(active!);
-      await writer.put(stale);
+    await writeGymFixture(storage);
+    await storage.gym.exercises.write((writer) => writer.put(stale));
+    await storage.snapshot.replaceAll({
+      exercises: [builtInExercise],
+      workoutTemplates: [deletedTemplate],
+      workoutSessions: [completedSession],
     });
-    await storage.snapshot.replaceAll({ items: [deleted!] });
 
-    expect(await storage.snapshot.readAll()).toEqual({ items: [deleted!] });
-    expect(
-      await storage.items.read(async (reader) => ({
-        active: await reader.get(active!.id),
-        stale: await reader.get(stale.id),
-        deleted: await reader.get(deleted!.id),
-      })),
-    ).toEqual({ active: null, stale: null, deleted });
+    expect(await storage.snapshot.readAll()).toEqual({
+      exercises: [builtInExercise],
+      workoutTemplates: [deletedTemplate],
+      workoutSessions: [completedSession],
+    });
+    const lookups = await storage.gym.read(async (reader) => ({
+      custom: await reader.exercises.get(customExercise.id),
+      stale: await reader.exercises.get(stale.id),
+      liveTemplate: await reader.workoutTemplates.get(liveTemplate.id),
+      deletedTemplate: await reader.workoutTemplates.get(deletedTemplate.id),
+      activeSession: await reader.workoutSessions.get(activeSession.id),
+      completedSession: await reader.workoutSessions.get(completedSession.id),
+    }));
+
+    expect(lookups).toEqual({
+      custom: null,
+      stale: null,
+      liveTemplate: null,
+      deletedTemplate,
+      activeSession: null,
+      completedSession,
+    });
   });
 
   it('notifies snapshot replacements with local default and remote origins', async () => {
     const storage = trackStorage();
     const events = collectWrites(storage);
 
-    await storage.snapshot.replaceAll({ items: [V1_ITEMS_FIXTURE[0]!] });
+    await storage.snapshot.replaceAll({ ...V1_GYM_FIXTURE });
     await storage.snapshot.replaceAll(
-      { items: [V1_ITEMS_FIXTURE[1]!] },
+      {
+        exercises: [builtInExercise],
+        workoutTemplates: [deletedTemplate],
+        workoutSessions: [],
+      },
       { origin: 'remote' },
     );
 
     expect(events).toEqual([
-      { stores: ['items'], origin: 'local' },
-      { stores: ['items'], origin: 'remote' },
+      ALL_STORES_EVENT,
+      { stores: [...GYM_STORE_NAMES], origin: 'remote' },
     ]);
   });
 
   it('preserves the prior snapshot and emits no event when replacement fails', async () => {
     const storage = trackStorage();
     const events = collectWrites(storage);
-    const [active, deleted] = V1_ITEMS_FIXTURE;
-    await storage.snapshot.replaceAll({ items: [active!] });
-    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
+    await storage.snapshot.replaceAll({
+      exercises: [customExercise],
+      workoutTemplates: [],
+      workoutSessions: [],
+    });
+    expect(events).toEqual([ALL_STORES_EVENT]);
 
-    const originalPut = IDBObjectStore.prototype.put;
-    let putCalls = 0;
-    const putSpy = vi
-      .spyOn(IDBObjectStore.prototype, 'put')
-      .mockImplementation(function (
-        this: IDBObjectStore,
-        value: unknown,
-        key?: IDBValidKey,
-      ) {
-        putCalls += 1;
-        const request = originalPut.call(this, value, key);
-        if (putCalls === 2) {
-          this.transaction.abort();
-        }
-        return request;
-      });
+    const duplicateName = {
+      ...builtInExercise,
+      id: 'duplicate-bench-press',
+      name: 'barbell bench press',
+      nameKey: normalizeExerciseName('barbell bench press'),
+    };
 
     await expect(
-      storage.snapshot.replaceAll({ items: [active!, deleted!] }),
+      storage.snapshot.replaceAll({
+        exercises: [builtInExercise, duplicateName],
+        workoutTemplates: [liveTemplate],
+        workoutSessions: [activeSession],
+      }),
     ).rejects.toThrow();
 
-    expect(putSpy).toHaveBeenCalledTimes(2);
-    putSpy.mockRestore();
-    expect(await storage.snapshot.readAll()).toEqual({ items: [active!] });
-    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
+    expect(await storage.snapshot.readAll()).toEqual({
+      exercises: [customExercise],
+      workoutTemplates: [],
+      workoutSessions: [],
+    });
+    expect(events).toEqual([ALL_STORES_EVENT]);
   });
 
   it('emits both origins for overlapping remote replace and local write', async () => {
     const { database, storage } = trackStorageWithDatabase();
     const events = collectWrites(storage);
-    const [active, deleted] = V1_ITEMS_FIXTURE;
     const entered = deferred();
     const release = deferred();
     const originalReplaceStores = database.replaceStores.bind(database);
@@ -293,19 +394,23 @@ describe('indexed-db storage', () => {
     );
 
     const replace = storage.snapshot.replaceAll(
-      { items: [deleted!] },
+      {
+        exercises: [customExercise],
+        workoutTemplates: [deletedTemplate],
+        workoutSessions: [],
+      },
       { origin: 'remote' },
     );
     await entered.promise;
-    await storage.items.write((writer) => writer.put(active!));
-    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
+    await storage.gym.exercises.write((writer) => writer.put(customExercise));
+    expect(events).toEqual([{ stores: ['exercises'], origin: 'local' }]);
 
     release.resolve();
     await replace;
 
     expect(events).toEqual([
-      { stores: ['items'], origin: 'local' },
-      { stores: ['items'], origin: 'remote' },
+      { stores: ['exercises'], origin: 'local' },
+      { stores: [...GYM_STORE_NAMES], origin: 'remote' },
     ]);
   });
 
@@ -319,18 +424,18 @@ describe('indexed-db storage', () => {
     const unsubscribeSibling = storage.onWrite(sibling);
 
     await expect(
-      storage.items.write((writer) => writer.put(V1_ITEMS_FIXTURE[0]!)),
+      storage.gym.exercises.write((writer) => writer.put(customExercise)),
     ).resolves.toBeUndefined();
 
     expect(throwing).toHaveBeenCalledOnce();
     expect(sibling).toHaveBeenCalledOnce();
-    expect(await storage.items.read((reader) => reader.list())).toEqual([
-      V1_ITEMS_FIXTURE[0],
-    ]);
+    expect(await storage.gym.exercises.read((reader) => reader.list())).toEqual(
+      [customExercise],
+    );
 
     unsubscribeThrowing();
     unsubscribeSibling();
-    await storage.items.write((writer) => writer.put(V1_ITEMS_FIXTURE[1]!));
+    await storage.gym.exercises.write((writer) => writer.put(builtInExercise));
     expect(throwing).toHaveBeenCalledOnce();
     expect(sibling).toHaveBeenCalledOnce();
   });
@@ -338,14 +443,15 @@ describe('indexed-db storage', () => {
   it('creates storage through createIndexedDbStorage with default options', async () => {
     cleanups.push(() => destroyDatabase(DATABASE_NAME));
     const storage = createIndexedDbStorage();
-    const [active] = V1_ITEMS_FIXTURE;
 
-    await storage.items.write((writer) => writer.put(active!));
+    await storage.gym.exercises.write((writer) => writer.put(customExercise));
 
     expect(
-      await storage.items.read((reader) => reader.get(active!.id)),
-    ).toEqual(active);
-    await storage.snapshot.replaceAll({ items: [] });
-    expect(await storage.snapshot.readAll()).toEqual({ items: [] });
+      await storage.gym.exercises.read((reader) =>
+        reader.get(customExercise.id),
+      ),
+    ).toEqual(customExercise);
+    await storage.snapshot.replaceAll(EMPTY_CONTENTS);
+    expect(await storage.snapshot.readAll()).toEqual(EMPTY_CONTENTS);
   });
 });

@@ -21,16 +21,18 @@ import {
 const snapshot: StorageSnapshot = {
   version: 1,
   exportedAt: '2026-12-12T09:00:00.000Z',
-  items: [
+  exercises: [
     {
       id: '11111111-1111-4111-8111-111111111111',
-      name: 'Backup item',
-      notes: 'Backup notes',
+      name: 'Backup exercise',
+      nameKey: 'backup exercise',
+      isCustom: true,
       createdAt: '2026-12-12T09:00:00.000Z',
       updatedAt: '2026-12-12T09:00:00.000Z',
-      deletedAt: null,
     },
   ],
+  workoutTemplates: [],
+  workoutSessions: [],
 };
 
 afterEach(() => {
@@ -45,7 +47,7 @@ describe('transfer code transport', () => {
 
     expect(SNAPSHOT_TRANSFER_PREFIX).toBe('twiglift1.');
     expect(code.startsWith(SNAPSHOT_TRANSFER_PREFIX)).toBe(true);
-    expect(code).not.toContain('Backup item');
+    expect(code).not.toContain('Backup exercise');
     await expect(decodeSnapshotTransferCode(code)).resolves.toEqual(snapshot);
   });
 

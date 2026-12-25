@@ -1,0 +1,239 @@
+import { z } from 'zod';
+
+export const RECORD_NAME_MAX_LENGTH = 120;
+
+export function normalizeExerciseName(name: string): string {
+  return name.trim().normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+}
+
+const exerciseIdSchema = z.string().trim().min(1).max(200);
+
+const recordNameSchema = z.string().trim().min(1).max(RECORD_NAME_MAX_LENGTH);
+
+export const exerciseRecordSchema = z
+  .object({
+    id: exerciseIdSchema,
+    name: recordNameSchema,
+    nameKey: z
+      .string()
+      .min(1)
+      .max(RECORD_NAME_MAX_LENGTH * 2),
+    isCustom: z.boolean(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .refine(
+    (exercise) => exercise.nameKey === normalizeExerciseName(exercise.name),
+    {
+      message: 'nameKey must equal normalizeExerciseName(name)',
+      path: ['nameKey'],
+    },
+  );
+export type ExerciseRecord = z.infer<typeof exerciseRecordSchema>;
+
+export const workoutTemplateSchema = z.object({
+  id: z.uuid(),
+  name: recordNameSchema,
+  exerciseIds: z.array(exerciseIdSchema),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  deletedAt: z.iso.datetime().nullable(),
+});
+export type WorkoutTemplate = z.infer<typeof workoutTemplateSchema>;
+
+export const sessionSetSchema = z.object({
+  id: z.uuid(),
+  weight: z.number().nonnegative().nullable(),
+  reps: z.number().int().nonnegative().nullable(),
+  parentSetId: z.uuid().nullable(),
+});
+export type SessionSet = z.infer<typeof sessionSetSchema>;
+
+export const sessionExerciseSchema = z.object({
+  id: z.uuid(),
+  exerciseId: exerciseIdSchema,
+  sets: z.array(sessionSetSchema),
+});
+export type SessionExercise = z.infer<typeof sessionExerciseSchema>;
+
+export const workoutSessionStatusSchema = z.enum(['active', 'completed']);
+export type WorkoutSessionStatus = z.infer<typeof workoutSessionStatusSchema>;
+
+export const workoutSessionSchema = z.object({
+  id: z.uuid(),
+  templateId: z.uuid().nullable(),
+  name: recordNameSchema,
+  status: workoutSessionStatusSchema,
+  startedAt: z.iso.datetime(),
+  completedAt: z.iso.datetime().nullable(),
+  updatedAt: z.iso.datetime(),
+  exercises: z.array(sessionExerciseSchema),
+});
+export type WorkoutSession = z.infer<typeof workoutSessionSchema>;
+
+export interface GymRecords {
+  readonly exercises: readonly ExerciseRecord[];
+  readonly workoutTemplates: readonly WorkoutTemplate[];
+  readonly workoutSessions: readonly WorkoutSession[];
+}
+
+function isEmptySet(set: SessionSet): boolean {
+  return set.weight === null && set.reps === null;
+}
+
+function duplicateIds<T extends { readonly id: string }>(
+  records: readonly T[],
+): string[] {
+  const seen = new Set<string>();
+  const duplicates: string[] = [];
+  for (const record of records) {
+    if (seen.has(record.id)) {
+      duplicates.push(record.id);
+    }
+    seen.add(record.id);
+  }
+  return duplicates;
+}
+
+export function gymInvariantViolations(records: GymRecords): string[] {
+  const violations: string[] = [];
+  const exerciseIds = new Set<string>();
+  const exerciseNameKeys = new Set<string>();
+
+  for (const duplicate of duplicateIds(records.exercises)) {
+    violations.push(`Duplicate exercise id: ${duplicate}`);
+  }
+  for (const exercise of records.exercises) {
+    exerciseIds.add(exercise.id);
+    if (exerciseNameKeys.has(exercise.nameKey)) {
+      violations.push(`Duplicate exercise nameKey: ${exercise.nameKey}`);
+    }
+    exerciseNameKeys.add(exercise.nameKey);
+  }
+
+  for (const duplicate of duplicateIds(records.workoutTemplates)) {
+    violations.push(`Duplicate template id: ${duplicate}`);
+  }
+  for (const template of records.workoutTemplates) {
+    const seenExercises = new Set<string>();
+    for (const exerciseId of template.exerciseIds) {
+      if (seenExercises.has(exerciseId)) {
+        violations.push(
+          `Template ${template.id} repeats exercise: ${exerciseId}`,
+        );
+      }
+      seenExercises.add(exerciseId);
+      if (!exerciseIds.has(exerciseId)) {
+        violations.push(
+          `Template ${template.id} references unknown exercise: ${exerciseId}`,
+        );
+      }
+    }
+    if (template.deletedAt === null && template.exerciseIds.length === 0) {
+      violations.push(`Live template ${template.id} has no exercises`);
+    }
+  }
+
+  for (const duplicate of duplicateIds(records.workoutSessions)) {
+    violations.push(`Duplicate session id: ${duplicate}`);
+  }
+
+  let activeSessions = 0;
+  for (const session of records.workoutSessions) {
+    if (session.status === 'active') {
+      activeSessions += 1;
+      if (session.completedAt !== null) {
+        violations.push(`Active session ${session.id} has completedAt`);
+      }
+    } else if (session.completedAt === null) {
+      violations.push(`Completed session ${session.id} is missing completedAt`);
+    }
+
+    const sessionExerciseIds = new Set<string>();
+    const sessionExerciseRefs = new Set<string>();
+    const setIds = new Set<string>();
+
+    for (const exercise of session.exercises) {
+      if (sessionExerciseIds.has(exercise.id)) {
+        violations.push(
+          `Session ${session.id} repeats exercise entry: ${exercise.id}`,
+        );
+      }
+      sessionExerciseIds.add(exercise.id);
+
+      if (sessionExerciseRefs.has(exercise.exerciseId)) {
+        violations.push(
+          `Session ${session.id} repeats exercise: ${exercise.exerciseId}`,
+        );
+      }
+      sessionExerciseRefs.add(exercise.exerciseId);
+
+      if (!exerciseIds.has(exercise.exerciseId)) {
+        violations.push(
+          `Session ${session.id} references unknown exercise: ${exercise.exerciseId}`,
+        );
+      }
+
+      const dropsByParent = new Map<string, SessionSet[]>();
+      let currentWorkingSetId: string | null = null;
+      for (const set of exercise.sets) {
+        if (setIds.has(set.id)) {
+          violations.push(`Session ${session.id} repeats set: ${set.id}`);
+        }
+        setIds.add(set.id);
+
+        if (set.parentSetId === null) {
+          currentWorkingSetId = set.id;
+        } else {
+          if (set.parentSetId !== currentWorkingSetId) {
+            violations.push(
+              `Drop set ${set.id} in session ${session.id} must follow its working set`,
+            );
+          }
+          const siblings = dropsByParent.get(set.parentSetId) ?? [];
+          siblings.push(set);
+          dropsByParent.set(set.parentSetId, siblings);
+        }
+      }
+
+      if (session.status === 'active') {
+        const lastSet = exercise.sets.at(-1);
+        if (
+          !lastSet ||
+          lastSet.parentSetId !== null ||
+          lastSet.weight !== null ||
+          lastSet.reps !== null
+        ) {
+          violations.push(
+            `Active session ${session.id} exercise ${exercise.id} must end with an empty working set`,
+          );
+        }
+      }
+
+      if (session.status === 'completed') {
+        for (const set of exercise.sets) {
+          if (set.parentSetId !== null && isEmptySet(set)) {
+            violations.push(
+              `Completed session ${session.id} has an empty drop set: ${set.id}`,
+            );
+          }
+          if (
+            set.parentSetId === null &&
+            isEmptySet(set) &&
+            (dropsByParent.get(set.id) ?? []).every(isEmptySet)
+          ) {
+            violations.push(
+              `Completed session ${session.id} has an empty working set without drops: ${set.id}`,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  if (activeSessions > 1) {
+    violations.push('More than one active session');
+  }
+
+  return violations;
+}

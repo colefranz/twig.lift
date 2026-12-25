@@ -1,4 +1,8 @@
-import { itemRecordSchema } from '@branz/contracts';
+import {
+  exerciseRecordSchema,
+  workoutSessionSchema,
+  workoutTemplateSchema,
+} from '@branz/contracts';
 import {
   createDatabase,
   defineDatabase,
@@ -10,8 +14,21 @@ import {
 export const DATABASE_NAME = 'twig-lift-db';
 export const DATABASE_VERSION = 1;
 
-export const ITEMS_STORE = 'items';
-export const ITEMS_BY_UPDATED_INDEX = 'by_updated';
+export const EXERCISES_STORE = 'exercises';
+export const WORKOUT_TEMPLATES_STORE = 'workoutTemplates';
+export const WORKOUT_SESSIONS_STORE = 'workoutSessions';
+
+export const EXERCISES_BY_NAME_KEY_INDEX = 'byNameKey';
+export const WORKOUT_SESSIONS_BY_STATUS_INDEX = 'byStatus';
+export const WORKOUT_SESSIONS_BY_STARTED_INDEX = 'byStarted';
+
+export const GYM_STORES = [
+  EXERCISES_STORE,
+  WORKOUT_TEMPLATES_STORE,
+  WORKOUT_SESSIONS_STORE,
+] as const;
+
+export type GymStoreName = (typeof GYM_STORES)[number];
 
 export interface AppDatabaseOptions {
   readonly databaseName?: string;
@@ -24,17 +41,39 @@ export function defineAppDatabase(databaseName = DATABASE_NAME) {
     name: databaseName,
     version: DATABASE_VERSION,
     stores: {
-      items: {
+      exercises: {
         keyPath: 'id',
         indexes: [
           {
-            name: ITEMS_BY_UPDATED_INDEX,
-            keyPath: 'updatedAt',
+            name: EXERCISES_BY_NAME_KEY_INDEX,
+            keyPath: 'nameKey',
+            unique: true,
+          },
+        ],
+        parse: (value) => exerciseRecordSchema.parse(value),
+        validate: (value) => exerciseRecordSchema.parse(value),
+      },
+      workoutTemplates: {
+        keyPath: 'id',
+        parse: (value) => workoutTemplateSchema.parse(value),
+        validate: (value) => workoutTemplateSchema.parse(value),
+      },
+      workoutSessions: {
+        keyPath: 'id',
+        indexes: [
+          {
+            name: WORKOUT_SESSIONS_BY_STATUS_INDEX,
+            keyPath: 'status',
+            unique: false,
+          },
+          {
+            name: WORKOUT_SESSIONS_BY_STARTED_INDEX,
+            keyPath: 'startedAt',
             unique: false,
           },
         ],
-        parse: (value) => itemRecordSchema.parse(value),
-        validate: (value) => itemRecordSchema.parse(value),
+        parse: (value) => workoutSessionSchema.parse(value),
+        validate: (value) => workoutSessionSchema.parse(value),
       },
     },
   });

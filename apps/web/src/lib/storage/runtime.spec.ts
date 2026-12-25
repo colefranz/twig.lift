@@ -1,6 +1,10 @@
 import 'fake-indexeddb/auto';
-import { STORAGE_SNAPSHOT_VERSION } from '@branz/contracts';
+import {
+  STORAGE_SNAPSHOT_VERSION,
+  normalizeExerciseName,
+} from '@branz/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BUILT_IN_EXERCISES } from '../../core/gym';
 import type { Storage } from '../../core/storage';
 import { createAppDatabase } from '../../core/storage/indexed-db/database';
 import { createStorageFromDatabase } from '../../core/storage/indexed-db/storage';
@@ -57,37 +61,68 @@ describe('storage runtime', () => {
 
     expect(second).toBe(first);
     expect(second.storage).toBe(first.storage);
-    expect(second.items).toBe(first.items);
     expect(second.snapshot).toBe(first.snapshot);
   });
 
-  it('wires the items and snapshot services to the injected storage factory result', async () => {
+  it('wires the snapshot service to the injected storage factory result', async () => {
     const storage = trackStorage();
     const runtime = createRuntime(() => storage);
+    const timestamp = storage.clock.nextTimestamp();
+    const exercise = {
+      id: 'runtime-exercise',
+      name: 'Runtime Exercise',
+      nameKey: normalizeExerciseName('Runtime Exercise'),
+      isCustom: true,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
 
-    const created = await runtime.items.create({ name: 'Runtime item' });
+    await storage.gym.exercises.write((writer) => writer.put(exercise));
     const exported = await runtime.snapshot.exportLocal();
 
     expect(runtime.storage).toBe(storage);
     expect(
-      await runtime.storage.items.read((reader) => reader.get(created.id)),
-    ).toEqual(created);
+      await runtime.storage.gym.exercises.read((reader) =>
+        reader.get(exercise.id),
+      ),
+    ).toEqual(exercise);
     expect(exported.version).toBe(STORAGE_SNAPSHOT_VERSION);
-    expect(exported.items).toEqual([created]);
+    expect(exported.exercises).toEqual([exercise]);
+    expect(exported.workoutTemplates).toEqual([]);
+    expect(exported.workoutSessions).toEqual([]);
     expect(exported.exportedAt).toEqual(expect.any(String));
   });
 
-  it('resolves ensureStorageReady after a successful storage probe', async () => {
-    const runtime = createRuntime(() => trackStorage());
+  it('resolves ensureStorageReady after probing storage and seeding the catalog', async () => {
+    const storage = trackStorage();
+    const runtime = createRuntime(() => storage);
 
     await expect(ensureStorageReady(runtime)).resolves.toBeUndefined();
+
+    const exercises = await storage.gym.exercises.read((reader) =>
+      reader.list(),
+    );
+    expect(exercises).toHaveLength(BUILT_IN_EXERCISES.length);
+    expect(exercises.every((exercise) => !exercise.isCustom)).toBe(true);
   });
 
   it('wraps storage probe read failures in StorageUnavailableError', async () => {
     const storage = trackStorage();
     const runtime = createRuntime(() => storage);
-    vi.spyOn(storage.items, 'read').mockRejectedValue(
+    vi.spyOn(storage.gym, 'read').mockRejectedValue(
       new Error('IndexedDB open failed'),
+    );
+
+    await expect(ensureStorageReady(runtime)).rejects.toBeInstanceOf(
+      StorageUnavailableError,
+    );
+  });
+
+  it('wraps catalog seeding failures in StorageUnavailableError', async () => {
+    const storage = trackStorage();
+    const runtime = createRuntime(() => storage);
+    vi.spyOn(storage.gym.exercises, 'write').mockRejectedValue(
+      new Error('IndexedDB write failed'),
     );
 
     await expect(ensureStorageReady(runtime)).rejects.toBeInstanceOf(

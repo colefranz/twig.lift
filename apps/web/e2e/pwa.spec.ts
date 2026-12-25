@@ -46,7 +46,7 @@ test('serves the app offline after the service worker precaches the export', asy
 }) => {
   await openAsUser(page);
   const heading = page.getByRole('heading', {
-    name: 'twig.lift',
+    name: 'Workouts',
     level: 1,
   });
   await expect(heading).toBeVisible();

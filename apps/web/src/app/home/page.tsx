@@ -2,7 +2,6 @@
 
 import { Container, Stack, Typography } from '@mui/material';
 import { AppLoadingOverlay } from '../../components/AppLoadingOverlay';
-import { ItemsView } from '../../components/ItemsView';
 import { useRequireUser } from '../../hooks/useRequireUser';
 
 export default function HomePage() {
@@ -16,9 +15,11 @@ export default function HomePage() {
     <Container maxWidth="sm" sx={{ py: 4 }}>
       <Stack spacing={3}>
         <Typography component="h1" variant="h5" sx={{ fontWeight: 600 }}>
-          twig.lift
+          Workouts
         </Typography>
-        <ItemsView />
+        <Typography color="text.secondary">
+          Your workouts will appear here.
+        </Typography>
       </Stack>
     </Container>
   );

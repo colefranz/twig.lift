@@ -1,4 +1,4 @@
-import { createItemsService, type ItemsService } from '../../core/items';
+import { seedExerciseCatalog } from '../../core/gym';
 import {
   createSnapshotService,
   type SnapshotService,
@@ -8,7 +8,6 @@ import { createIndexedDbStorage } from '../../core/storage/indexed-db/storage';
 
 export interface StorageRuntime {
   readonly storage: Storage;
-  readonly items: ItemsService;
   readonly snapshot: SnapshotService;
 }
 
@@ -32,7 +31,6 @@ export function createRuntime(
   const storage = factory();
   return {
     storage,
-    items: createItemsService(storage),
     snapshot: createSnapshotService(storage),
   };
 }
@@ -42,7 +40,8 @@ export async function ensureStorageReady(
 ): Promise<void> {
   assertIndexedDbAvailable();
   try {
-    await runtime.storage.items.read((reader) => reader.list());
+    await runtime.storage.gym.read((reader) => reader.exercises.list());
+    await seedExerciseCatalog(runtime.storage);
   } catch {
     throw new StorageUnavailableError();
   }

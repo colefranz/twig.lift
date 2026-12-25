@@ -20,36 +20,28 @@ describe('settings state', () => {
   });
 
   it('hydrates stored settings and marks state ready', () => {
-    const hydrated = hydrateSettings(initialSettingsState, {
-      showArchivedByDefault: true,
-    });
+    const hydrated = hydrateSettings(initialSettingsState, {});
 
     expect(hydrated).toEqual({
-      settings: { showArchivedByDefault: true },
+      settings: {},
       error: null,
       hydrated: true,
     });
   });
 
   it('resolves no update before hydration so stored settings are not overwritten', () => {
-    const beforeHydrate = resolveSettingsUpdate(initialSettingsState, {
-      showArchivedByDefault: true,
-    });
+    const beforeHydrate = resolveSettingsUpdate(initialSettingsState, {});
 
     expect(beforeHydrate).toBeNull();
 
-    const hydrated = hydrateSettings(initialSettingsState, {
-      showArchivedByDefault: false,
-    });
-    expect(hydrated.settings).toEqual({ showArchivedByDefault: false });
+    const hydrated = hydrateSettings(initialSettingsState, {});
+    expect(hydrated.settings).toEqual({});
   });
 
-  it('merges updates with current settings after hydration', () => {
+  it('resolves updates with current settings after hydration', () => {
     const hydrated = hydrateSettings(initialSettingsState, defaultSettings);
 
-    expect(
-      resolveSettingsUpdate(hydrated, { showArchivedByDefault: true }),
-    ).toEqual({ showArchivedByDefault: true });
+    expect(resolveSettingsUpdate(hydrated, {})).toEqual({});
   });
 
   it('applies successful writes and clears prior errors', () => {
@@ -57,26 +49,22 @@ describe('settings state', () => {
       hydrateSettings(initialSettingsState, defaultSettings),
     );
 
-    const succeeded = applySettingsWriteSuccess(failed, {
-      showArchivedByDefault: true,
-    });
+    const succeeded = applySettingsWriteSuccess(failed, {});
 
     expect(succeeded).toEqual({
-      settings: { showArchivedByDefault: true },
+      settings: {},
       error: null,
       hydrated: true,
     });
   });
 
   it('keeps prior settings and sets an error when writing fails', () => {
-    const hydrated: SettingsState = hydrateSettings(initialSettingsState, {
-      showArchivedByDefault: false,
-    });
+    const hydrated: SettingsState = hydrateSettings(initialSettingsState, {});
 
     const failed = applySettingsWriteFailure(hydrated);
 
     expect(failed).toEqual({
-      settings: { showArchivedByDefault: false },
+      settings: {},
       error: SETTINGS_WRITE_ERROR,
       hydrated: true,
     });

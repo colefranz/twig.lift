@@ -24,7 +24,7 @@ test('redirects a signed-in visitor from / to /home', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/home\/?$/);
   await expect(
-    page.getByRole('heading', { name: 'twig.lift', level: 1 }),
+    page.getByRole('heading', { name: 'Workouts', level: 1 }),
   ).toBeVisible();
 });
 

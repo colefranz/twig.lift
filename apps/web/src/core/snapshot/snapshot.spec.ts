@@ -1,12 +1,15 @@
 import {
   STORAGE_SNAPSHOT_VERSION,
-  type ItemRecord,
+  normalizeExerciseName,
+  type ExerciseRecord,
+  type SessionSet,
   type StorageSnapshot,
+  type WorkoutSession,
+  type WorkoutTemplate,
 } from '@branz/contracts';
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createItemsService } from '../items';
-import type { Storage, StorageWriteEvent } from '../storage';
+import type { SnapshotContents, Storage, StorageWriteEvent } from '../storage';
 import {
   createAppDatabase,
   type AppDatabaseOptions,
@@ -16,7 +19,7 @@ import {
   EMPTY_SNAPSHOT_WARNING,
   FUTURE_SNAPSHOT_ERROR,
   InvalidSnapshotError,
-  NO_ACTIVE_ITEMS_WARNING,
+  NO_ACTIVE_WORKOUTS_WARNING,
   createSnapshotService,
   normalizeSnapshot,
   reconcileSnapshots,
@@ -25,11 +28,31 @@ import {
   type SnapshotAppliedEvent,
 } from './snapshot';
 
-const ID_A = '00000000-0000-4000-8000-000000000001';
-const ID_B = '00000000-0000-4000-8000-000000000002';
-const ID_C = '00000000-0000-4000-8000-000000000003';
-const ID_D = '00000000-0000-4000-8000-000000000004';
-const ID_E = '00000000-0000-4000-8000-000000000005';
+const TIMESTAMP = '2026-12-01T09:00:00.000Z';
+const EXPORTED_AT = '2026-12-01T09:30:00.000Z';
+const LATER = '2026-12-01T09:45:00.000Z';
+const FUTURE = '2030-01-01T00:00:00.000Z';
+
+const EX_A = 'ex-a';
+const EX_B = 'ex-b';
+const EX_C = 'ex-c';
+
+const T1 = '00000000-0000-4000-8000-000000000101';
+const T2 = '00000000-0000-4000-8000-000000000102';
+const T3 = '00000000-0000-4000-8000-000000000103';
+const T4 = '00000000-0000-4000-8000-000000000104';
+
+const S1 = '00000000-0000-4000-8000-000000000201';
+const S2 = '00000000-0000-4000-8000-000000000202';
+const S3 = '00000000-0000-4000-8000-000000000203';
+
+const SE1 = '00000000-0000-4000-8000-000000000301';
+const SE2 = '00000000-0000-4000-8000-000000000302';
+const SE3 = '00000000-0000-4000-8000-000000000303';
+
+const SET1 = '00000000-0000-4000-8000-000000000401';
+const SET2 = '00000000-0000-4000-8000-000000000402';
+const SET3 = '00000000-0000-4000-8000-000000000403';
 
 const cleanups: Array<() => Promise<void>> = [];
 
@@ -68,26 +91,123 @@ function trackStorage(): { storage: Storage; events: StorageWriteEvent[] } {
   return { storage, events };
 }
 
-function item(id: string, overrides: Partial<ItemRecord> = {}): ItemRecord {
+function exercise(
+  id: string,
+  overrides: Partial<ExerciseRecord> = {},
+): ExerciseRecord {
+  const name = overrides.name ?? `Exercise ${id}`;
   return {
     id,
-    name: `Item ${id.slice(-1)}`,
-    notes: '',
-    createdAt: '2026-12-01T09:00:00.000Z',
-    updatedAt: '2026-12-01T09:00:00.000Z',
+    name,
+    nameKey: normalizeExerciseName(name),
+    isCustom: false,
+    createdAt: TIMESTAMP,
+    updatedAt: TIMESTAMP,
+    ...overrides,
+  };
+}
+
+function template(
+  id: string,
+  exerciseIds: string[],
+  overrides: Partial<WorkoutTemplate> = {},
+): WorkoutTemplate {
+  return {
+    id,
+    name: `Template ${id.slice(-3)}`,
+    exerciseIds,
+    createdAt: TIMESTAMP,
+    updatedAt: TIMESTAMP,
     deletedAt: null,
     ...overrides,
   };
 }
 
+function placeholderSet(id: string): SessionSet {
+  return { id, weight: null, reps: null, parentSetId: null };
+}
+
+function workingSet(
+  id: string,
+  overrides: Partial<SessionSet> = {},
+): SessionSet {
+  return { id, weight: 100, reps: 5, parentSetId: null, ...overrides };
+}
+
+function activeSession(
+  id: string,
+  exerciseEntryId: string,
+  setId: string,
+  exerciseId = EX_A,
+  overrides: Partial<WorkoutSession> = {},
+): WorkoutSession {
+  return {
+    id,
+    templateId: T1,
+    name: 'Active workout',
+    status: 'active',
+    startedAt: TIMESTAMP,
+    completedAt: null,
+    updatedAt: TIMESTAMP,
+    exercises: [
+      {
+        id: exerciseEntryId,
+        exerciseId,
+        sets: [placeholderSet(setId)],
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function completedSession(
+  id: string,
+  exerciseEntryId: string,
+  setId: string,
+  exerciseId = EX_A,
+  overrides: Partial<WorkoutSession> = {},
+): WorkoutSession {
+  return {
+    id,
+    templateId: null,
+    name: 'Completed workout',
+    status: 'completed',
+    startedAt: TIMESTAMP,
+    completedAt: LATER,
+    updatedAt: LATER,
+    exercises: [
+      {
+        id: exerciseEntryId,
+        exerciseId,
+        sets: [workingSet(setId)],
+      },
+    ],
+    ...overrides,
+  };
+}
+
 function makeSnapshot(
-  items: ItemRecord[],
-  exportedAt = '2026-12-01T09:30:00.000Z',
+  contents: {
+    exercises?: ExerciseRecord[];
+    workoutTemplates?: WorkoutTemplate[];
+    workoutSessions?: WorkoutSession[];
+  } = {},
+  exportedAt = EXPORTED_AT,
 ): StorageSnapshot {
   return {
     version: STORAGE_SNAPSHOT_VERSION,
     exportedAt,
-    items,
+    exercises: contents.exercises ?? [],
+    workoutTemplates: contents.workoutTemplates ?? [],
+    workoutSessions: contents.workoutSessions ?? [],
+  };
+}
+
+function contentsOf(snapshot: StorageSnapshot) {
+  return {
+    exercises: snapshot.exercises,
+    workoutTemplates: snapshot.workoutTemplates,
+    workoutSessions: snapshot.workoutSessions,
   };
 }
 
@@ -101,11 +221,18 @@ afterEach(async () => {
 describe('snapshot service', () => {
   it('exports a normalized snapshot stamped from the clock', async () => {
     const { storage } = trackStorage();
-    const later = item(ID_B, { updatedAt: '2026-12-01T09:30:00.000Z' });
-    const earlier = item(ID_A, { updatedAt: '2026-12-01T09:00:00.000Z' });
-    await storage.items.write(async (writer) => {
-      await writer.put(later);
-      await writer.put(earlier);
+    const exA = exercise(EX_A);
+    const exB = exercise(EX_B, { updatedAt: LATER });
+    const tpl = template(T1, [EX_B, EX_A], { updatedAt: LATER });
+    const session = activeSession(S1, SE1, SET1, EX_A, {
+      startedAt: LATER,
+      updatedAt: LATER,
+    });
+    await storage.gym.write(async (writer) => {
+      await writer.exercises.put(exB);
+      await writer.exercises.put(exA);
+      await writer.workoutTemplates.put(tpl);
+      await writer.workoutSessions.put(session);
     });
     const service = createSnapshotService(storage);
 
@@ -115,7 +242,9 @@ describe('snapshot service', () => {
     expect(exported).toEqual({
       version: STORAGE_SNAPSHOT_VERSION,
       exportedAt: '2026-12-01T10:00:00.000Z',
-      items: [earlier, later],
+      exercises: [exA, exB],
+      workoutTemplates: [tpl],
+      workoutSessions: [session],
     });
     expect(again.exportedAt).toBe('2026-12-01T10:00:00.001Z');
   });
@@ -123,7 +252,7 @@ describe('snapshot service', () => {
   it('rejects malformed and wrong-version snapshots and strips unknown fields', () => {
     const { storage } = trackStorage();
     const service = createSnapshotService(storage);
-    const valid = makeSnapshot([item(ID_A)]);
+    const valid = makeSnapshot({ exercises: [exercise(EX_A)] });
 
     expect(service.validate(valid)).toEqual(valid);
     expect(() => service.validate({})).toThrow(InvalidSnapshotError);
@@ -133,67 +262,153 @@ describe('snapshot service', () => {
     expect(() =>
       service.validate({
         ...valid,
-        items: [{ ...item(ID_A), updatedAt: 'yesterday' }],
+        exercises: [{ ...exercise(EX_A), updatedAt: 'yesterday' }],
+      }),
+    ).toThrow(InvalidSnapshotError);
+    expect(() =>
+      service.validate({
+        version: STORAGE_SNAPSHOT_VERSION,
+        exportedAt: EXPORTED_AT,
       }),
     ).toThrow(InvalidSnapshotError);
 
     const parsed = service.validate({
       ...valid,
       ignoredTopLevel: true,
-      items: [{ ...item(ID_A), ignoredItem: true }],
+      exercises: [{ ...exercise(EX_A), ignoredExercise: true }],
     });
 
     expect(parsed).toEqual(valid);
     expect(parsed).not.toHaveProperty('ignoredTopLevel');
-    expect(parsed.items[0]).not.toHaveProperty('ignoredItem');
+    expect(parsed.exercises[0]).not.toHaveProperty('ignoredExercise');
+  });
+
+  it('rejects snapshots violating gym invariants', () => {
+    const { storage } = trackStorage();
+    const service = createSnapshotService(storage);
+
+    expect(() =>
+      service.validate(
+        makeSnapshot({
+          exercises: [
+            exercise(EX_A, { name: 'Bench Press' }),
+            exercise(EX_B, { name: 'bench   press' }),
+          ],
+        }),
+      ),
+    ).toThrow(InvalidSnapshotError);
+
+    expect(() =>
+      service.validate(
+        makeSnapshot({
+          exercises: [exercise(EX_A)],
+          workoutTemplates: [template(T1, ['missing'])],
+        }),
+      ),
+    ).toThrow(InvalidSnapshotError);
+
+    expect(() =>
+      service.validate(
+        makeSnapshot({ exercises: [exercise(EX_A), exercise(EX_A)] }),
+      ),
+    ).toThrow(InvalidSnapshotError);
+
+    expect(() =>
+      service.validate(
+        makeSnapshot({
+          exercises: [exercise(EX_A)],
+          workoutSessions: [
+            activeSession(S1, SE1, SET1),
+            activeSession(S2, SE2, SET2),
+          ],
+        }),
+      ),
+    ).toThrow(InvalidSnapshotError);
   });
 
   it('normalizes ordering and dedupes by newest, tombstone, then canonical JSON', () => {
-    const older = item(ID_A, {
+    const older = exercise(EX_A, {
       name: 'Older',
       updatedAt: '2026-12-01T08:00:00.000Z',
     });
-    const newer = item(ID_A, {
-      name: 'Newer',
-      updatedAt: '2026-12-01T09:00:00.000Z',
-    });
-    const other = item(ID_B);
-    const live = item(ID_C, { name: 'Live' });
-    const deleted = item(ID_C, {
+    const newer = exercise(EX_A, { name: 'Newer', updatedAt: LATER });
+    const other = exercise(EX_B);
+
+    expect(
+      normalizeSnapshot(makeSnapshot({ exercises: [other, older, newer] }))
+        .exercises,
+    ).toEqual([newer, other]);
+
+    const live = template(T1, [EX_B, EX_A], { name: 'Live' });
+    const deleted = template(T1, [EX_B, EX_A], {
       name: 'Deleted',
-      deletedAt: '2026-12-01T09:00:00.000Z',
+      deletedAt: TIMESTAMP,
     });
 
     expect(
-      normalizeSnapshot(makeSnapshot([other, older, newer])).items,
-    ).toEqual([newer, other]);
-    expect(normalizeSnapshot(makeSnapshot([live, deleted])).items).toEqual([
-      deleted,
-    ]);
-    expect(normalizeSnapshot(makeSnapshot([deleted, live])).items).toEqual([
-      deleted,
-    ]);
+      normalizeSnapshot(makeSnapshot({ workoutTemplates: [live, deleted] }))
+        .workoutTemplates,
+    ).toEqual([deleted]);
+    expect(
+      normalizeSnapshot(makeSnapshot({ workoutTemplates: [deleted, live] }))
+        .workoutTemplates,
+    ).toEqual([deleted]);
 
-    const alpha = item(ID_B, { name: 'Alpha' });
-    const zeta = item(ID_B, { name: 'Zeta' });
+    const orderedTemplate = template(T1, [EX_B, EX_A]);
+    expect(
+      normalizeSnapshot(makeSnapshot({ workoutTemplates: [orderedTemplate] }))
+        .workoutTemplates[0]!.exerciseIds,
+    ).toEqual([EX_B, EX_A]);
 
-    expect(normalizeSnapshot(makeSnapshot([alpha, zeta])).items).toEqual([
-      zeta,
-    ]);
-    expect(normalizeSnapshot(makeSnapshot([zeta, alpha])).items).toEqual([
-      zeta,
-    ]);
+    const working = workingSet(SET1);
+    const drop = workingSet(SET2, {
+      weight: 80,
+      reps: 8,
+      parentSetId: SET1,
+    });
+    const oldSession = completedSession(S1, SE1, SET1, EX_A, {
+      name: 'Old session',
+      updatedAt: '2026-12-01T08:00:00.000Z',
+    });
+    const newSession = completedSession(S1, SE1, SET1, EX_A, {
+      name: 'New session',
+      updatedAt: LATER,
+    });
+    const orderedSession = completedSession(S2, SE2, SET1, EX_A, {
+      exercises: [{ id: SE2, exerciseId: EX_A, sets: [working, drop] }],
+    });
+
+    const normalizedSessions = normalizeSnapshot(
+      makeSnapshot({
+        workoutSessions: [orderedSession, oldSession, newSession],
+      }),
+    ).workoutSessions;
+
+    expect(normalizedSessions).toEqual([newSession, orderedSession]);
+    expect(
+      normalizedSessions[1]!.exercises[0]!.sets.map((set) => set.id),
+    ).toEqual([SET1, SET2]);
+
+    const alpha = exercise(EX_A, { name: 'Alpha' });
+    const zeta = exercise(EX_A, { name: 'Zeta' });
+
+    expect(
+      normalizeSnapshot(makeSnapshot({ exercises: [alpha, zeta] })).exercises,
+    ).toEqual([zeta]);
+    expect(
+      normalizeSnapshot(makeSnapshot({ exercises: [zeta, alpha] })).exercises,
+    ).toEqual([zeta]);
   });
 
   it('compares snapshots ignoring order, exportedAt, and unknown fields', () => {
     const { storage } = trackStorage();
     const service = createSnapshotService(storage);
     const left = makeSnapshot(
-      [item(ID_A), item(ID_B)],
+      { exercises: [exercise(EX_A), exercise(EX_B)] },
       '2026-12-01T09:00:00.000Z',
     );
     const right = makeSnapshot(
-      [item(ID_B), item(ID_A)],
+      { exercises: [exercise(EX_B), exercise(EX_A)] },
       '2030-01-01T00:00:00.000Z',
     );
 
@@ -214,67 +429,91 @@ describe('snapshot service', () => {
     expect(
       snapshotsEqual(
         left,
-        makeSnapshot([item(ID_A, { name: 'Changed' }), item(ID_B)]),
+        makeSnapshot({
+          exercises: [exercise(EX_A, { name: 'Changed' }), exercise(EX_B)],
+        }),
       ),
     ).toBe(false);
     expect(
       snapshotsEqual(
         left,
-        makeSnapshot([
-          item(ID_A, { deletedAt: '2026-12-01T09:00:00.000Z' }),
-          item(ID_B),
-        ]),
+        makeSnapshot({
+          exercises: [exercise(EX_A), exercise(EX_B)],
+          workoutTemplates: [template(T1, [EX_A])],
+        }),
       ),
     ).toBe(false);
+
+    const ordered = makeSnapshot({
+      exercises: [exercise(EX_A), exercise(EX_B)],
+      workoutTemplates: [template(T1, [EX_A, EX_B])],
+    });
+    const reordered = makeSnapshot({
+      exercises: [exercise(EX_A), exercise(EX_B)],
+      workoutTemplates: [template(T1, [EX_B, EX_A])],
+    });
+    expect(snapshotsEqual(ordered, reordered)).toBe(false);
   });
 
   it('reconciles unions by id with newest, tombstone, and deterministic tiebreaks', () => {
-    const localOlder = item(ID_A, {
+    const localOlder = exercise(EX_A, {
       name: 'Local older',
       updatedAt: '2026-12-01T09:00:00.000Z',
     });
-    const incomingNewer = item(ID_A, {
+    const incomingNewer = exercise(EX_A, {
       name: 'Incoming newer',
       updatedAt: '2026-12-01T10:00:00.000Z',
     });
-    const localOnly = item(ID_B, { name: 'Local only' });
-    const incomingOnly = item(ID_C, { name: 'Incoming only' });
+    const localOnly = exercise(EX_B, { name: 'Local only' });
+    const incomingOnly = exercise(EX_C, { name: 'Incoming only' });
 
     expect(
       reconcileSnapshots(
-        makeSnapshot([localOlder, localOnly]),
-        makeSnapshot([incomingNewer, incomingOnly]),
-      ).items,
+        makeSnapshot({ exercises: [localOlder, localOnly] }),
+        makeSnapshot({ exercises: [incomingNewer, incomingOnly] }),
+      ).exercises,
     ).toEqual([incomingNewer, localOnly, incomingOnly]);
 
-    const live = item(ID_A, { name: 'Live' });
-    const deleted = item(ID_A, {
+    const live = template(T1, [EX_A], { name: 'Live' });
+    const deleted = template(T1, [EX_A], {
       name: 'Deleted',
-      deletedAt: '2026-12-01T09:00:00.000Z',
+      deletedAt: TIMESTAMP,
     });
 
     expect(
-      reconcileSnapshots(makeSnapshot([live]), makeSnapshot([deleted])).items,
+      reconcileSnapshots(
+        makeSnapshot({ workoutTemplates: [live] }),
+        makeSnapshot({ workoutTemplates: [deleted] }),
+      ).workoutTemplates,
     ).toEqual([deleted]);
     expect(
-      reconcileSnapshots(makeSnapshot([deleted]), makeSnapshot([live])).items,
+      reconcileSnapshots(
+        makeSnapshot({ workoutTemplates: [deleted] }),
+        makeSnapshot({ workoutTemplates: [live] }),
+      ).workoutTemplates,
     ).toEqual([deleted]);
 
-    const alpha = item(ID_A, { name: 'Alpha' });
-    const zeta = item(ID_A, { name: 'Zeta' });
+    const alpha = exercise(EX_A, { name: 'Alpha' });
+    const zeta = exercise(EX_A, { name: 'Zeta' });
 
     expect(
-      reconcileSnapshots(makeSnapshot([alpha]), makeSnapshot([zeta])).items,
+      reconcileSnapshots(
+        makeSnapshot({ exercises: [alpha] }),
+        makeSnapshot({ exercises: [zeta] }),
+      ).exercises,
     ).toEqual([zeta]);
     expect(
-      reconcileSnapshots(makeSnapshot([zeta]), makeSnapshot([alpha])).items,
+      reconcileSnapshots(
+        makeSnapshot({ exercises: [zeta] }),
+        makeSnapshot({ exercises: [alpha] }),
+      ).exercises,
     ).toEqual([zeta]);
 
-    const localLive = item(ID_B, {
+    const localLive = template(T1, [EX_A], {
       name: 'Local live',
       updatedAt: '2026-12-01T09:00:00.000Z',
     });
-    const incomingTombstone = item(ID_B, {
+    const incomingTombstone = template(T1, [EX_A], {
       name: 'Incoming deleted',
       updatedAt: '2026-12-01T11:00:00.000Z',
       deletedAt: '2026-12-01T11:00:00.000Z',
@@ -282,16 +521,16 @@ describe('snapshot service', () => {
 
     expect(
       reconcileSnapshots(
-        makeSnapshot([localLive]),
-        makeSnapshot([incomingTombstone]),
-      ).items,
+        makeSnapshot({ workoutTemplates: [localLive] }),
+        makeSnapshot({ workoutTemplates: [incomingTombstone] }),
+      ).workoutTemplates,
     ).toEqual([incomingTombstone]);
 
-    const localLiveNewer = item(ID_B, {
+    const localLiveNewer = template(T1, [EX_A], {
       name: 'Local live newer',
       updatedAt: '2026-12-01T11:00:00.000Z',
     });
-    const incomingTombstoneOlder = item(ID_B, {
+    const incomingTombstoneOlder = template(T1, [EX_A], {
       name: 'Incoming tombstone older',
       updatedAt: '2026-12-01T10:00:00.000Z',
       deletedAt: '2026-12-01T10:00:00.000Z',
@@ -299,21 +538,53 @@ describe('snapshot service', () => {
 
     expect(
       reconcileSnapshots(
-        makeSnapshot([localLiveNewer]),
-        makeSnapshot([incomingTombstoneOlder]),
-      ).items,
+        makeSnapshot({ workoutTemplates: [localLiveNewer] }),
+        makeSnapshot({ workoutTemplates: [incomingTombstoneOlder] }),
+      ).workoutTemplates,
     ).toEqual([localLiveNewer]);
     expect(
       reconcileSnapshots(
-        makeSnapshot([incomingTombstoneOlder]),
-        makeSnapshot([localLiveNewer]),
-      ).items,
+        makeSnapshot({ workoutTemplates: [incomingTombstoneOlder] }),
+        makeSnapshot({ workoutTemplates: [localLiveNewer] }),
+      ).workoutTemplates,
     ).toEqual([localLiveNewer]);
   });
 
+  it('reconcile retains only the most recently started active session', () => {
+    const activeOlder = activeSession(S1, SE1, SET1, EX_A, {
+      startedAt: '2026-12-01T08:00:00.000Z',
+      updatedAt: '2026-12-01T08:00:00.000Z',
+    });
+    const activeNewer = activeSession(S2, SE2, SET2, EX_A, {
+      startedAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    });
+    const completed = completedSession(S3, SE3, SET3, EX_A);
+
+    const local = makeSnapshot({
+      workoutSessions: [activeOlder, completed],
+    });
+    const incoming = makeSnapshot({ workoutSessions: [activeNewer] });
+
+    expect(reconcileSnapshots(local, incoming).workoutSessions).toEqual([
+      activeNewer,
+      completed,
+    ]);
+    expect(reconcileSnapshots(incoming, local).workoutSessions).toEqual([
+      activeNewer,
+      completed,
+    ]);
+  });
+
   it('reconciles exportedAt to the later timestamp deterministically', () => {
-    const earlier = makeSnapshot([item(ID_A)], '2026-12-01T09:30:00.000Z');
-    const later = makeSnapshot([item(ID_B)], '2026-12-01T10:30:00.000Z');
+    const earlier = makeSnapshot(
+      { exercises: [exercise(EX_A)] },
+      '2026-12-01T09:30:00.000Z',
+    );
+    const later = makeSnapshot(
+      { exercises: [exercise(EX_B)] },
+      '2026-12-01T10:30:00.000Z',
+    );
 
     expect(reconcileSnapshots(earlier, later).exportedAt).toBe(
       later.exportedAt,
@@ -326,11 +597,11 @@ describe('snapshot service', () => {
   it('applies key policy by transport capability without mutating', () => {
     const { storage } = trackStorage();
     const service = createSnapshotService(storage);
-    const base = makeSnapshot([item(ID_A)]);
+    const base = makeSnapshot({ exercises: [exercise(EX_A)] });
     const withSecrets = {
       ...base,
       apiKey: 'top-secret',
-      items: [{ ...base.items[0]!, apiKey: 'item-secret' }],
+      exercises: [{ ...base.exercises[0]!, apiKey: 'exercise-secret' }],
     } as unknown as StorageSnapshot;
 
     expect(
@@ -344,9 +615,12 @@ describe('snapshot service', () => {
     expect(stripped).not.toBe(withSecrets);
     expect(stripped).toEqual(base);
     expect(stripped).not.toHaveProperty('apiKey');
-    expect(stripped.items[0]).not.toHaveProperty('apiKey');
+    expect(stripped.exercises[0]).not.toHaveProperty('apiKey');
     expect(withSecrets).toHaveProperty('apiKey', 'top-secret');
-    expect(withSecrets.items[0]).toHaveProperty('apiKey', 'item-secret');
+    expect(withSecrets.exercises[0]).toHaveProperty(
+      'apiKey',
+      'exercise-secret',
+    );
 
     expect(() =>
       service.keyPolicy.forTransport(
@@ -358,65 +632,109 @@ describe('snapshot service', () => {
 
   it('stages a replace preview with counts, local counts, changes, and warnings', async () => {
     const { storage, events } = trackStorage();
-    const localA = item(ID_A, { name: 'A local' });
-    const localB = item(ID_B, { name: 'B local' });
-    const shared = item(ID_C, { name: 'Shared' });
-    await storage.items.write(async (writer) => {
-      await writer.put(localA);
-      await writer.put(localB);
-      await writer.put(shared);
+    const exerciseA = exercise(EX_A);
+    const updatedExerciseA = exercise(EX_A, { updatedAt: LATER });
+    const customC = exercise(EX_C, { name: 'Custom Exercise', isCustom: true });
+    const shared = template(T1, [EX_A], { name: 'Shared' });
+    const localOnly = template(T4, [EX_A], { name: 'Local only' });
+    const added = template(T2, [EX_C], { name: 'Added' });
+    const tombstone = template(T3, [EX_A], {
+      name: 'Tombstone',
+      deletedAt: TIMESTAMP,
+    });
+    const active = activeSession(S1, SE1, SET1, EX_A);
+    const completed = completedSession(S2, SE2, SET2, EX_C);
+    await storage.gym.write(async (writer) => {
+      await writer.exercises.put(exerciseA);
+      await writer.workoutTemplates.put(shared);
+      await writer.workoutTemplates.put(localOnly);
+      await writer.workoutSessions.put(active);
     });
     events.length = 0;
     const service = createSnapshotService(storage);
-    const incomingA = item(ID_A, {
-      name: 'A incoming',
-      updatedAt: '2026-12-01T10:00:00.000Z',
-    });
-    const added = item(ID_D, { name: 'Added' });
-    const tombstone = item(ID_E, {
-      name: 'Tombstone',
-      deletedAt: '2026-12-01T10:00:00.000Z',
+    const incoming = makeSnapshot({
+      exercises: [customC, updatedExerciseA],
+      workoutTemplates: [tombstone, shared, added],
+      workoutSessions: [completed, active],
     });
 
-    const staged = await service.stage(
-      makeSnapshot([tombstone, shared, added, incomingA]),
-    );
+    const staged = await service.stage(incoming);
 
     expect(staged.snapshot).toEqual(
-      makeSnapshot([incomingA, shared, added, tombstone]),
+      makeSnapshot({
+        exercises: [updatedExerciseA, customC],
+        workoutTemplates: [shared, added, tombstone],
+        workoutSessions: [active, completed],
+      }),
     );
-    expect(staged.counts).toEqual({ items: 4, active: 3, archived: 1 });
-    expect(staged.localCounts).toEqual({ items: 3, active: 3, archived: 0 });
+    expect(staged.counts).toEqual({
+      exercises: 2,
+      customExercises: 1,
+      templates: 2,
+      activeSessions: 1,
+      completedSessions: 1,
+    });
+    expect(staged.localCounts).toEqual({
+      exercises: 1,
+      customExercises: 0,
+      templates: 2,
+      activeSessions: 1,
+      completedSessions: 0,
+    });
     expect(staged.changes).toEqual({
-      added: 2,
+      added: 4,
       updated: 1,
-      unchanged: 1,
+      unchanged: 2,
       removed: 1,
       tombstones: 1,
     });
     expect(staged.warnings).toEqual([]);
     expect(await storage.snapshot.readAll()).toEqual({
-      items: [localA, localB, shared],
+      exercises: [exerciseA],
+      workoutTemplates: [shared, localOnly],
+      workoutSessions: [active],
     });
     expect(events).toEqual([]);
 
-    const empty = await service.stage(makeSnapshot([]));
+    const empty = await service.stage(makeSnapshot());
 
-    expect(empty.snapshot).toEqual(makeSnapshot([]));
-    expect(empty.counts).toEqual({ items: 0, active: 0, archived: 0 });
-    expect(empty.localCounts).toEqual({ items: 3, active: 3, archived: 0 });
+    expect(empty.snapshot).toEqual(makeSnapshot());
+    expect(empty.counts).toEqual({
+      exercises: 0,
+      customExercises: 0,
+      templates: 0,
+      activeSessions: 0,
+      completedSessions: 0,
+    });
+    expect(empty.localCounts).toEqual({
+      exercises: 1,
+      customExercises: 0,
+      templates: 2,
+      activeSessions: 1,
+      completedSessions: 0,
+    });
     expect(empty.changes).toEqual({
       added: 0,
       updated: 0,
       unchanged: 0,
-      removed: 3,
+      removed: 4,
       tombstones: 0,
     });
     expect(empty.warnings).toEqual([EMPTY_SNAPSHOT_WARNING]);
 
-    const tombstonesOnly = await service.stage(makeSnapshot([tombstone]));
+    const tombstonesOnly = await service.stage(
+      makeSnapshot({
+        exercises: [exerciseA],
+        workoutTemplates: [tombstone],
+      }),
+    );
 
-    expect(tombstonesOnly.warnings).toEqual([NO_ACTIVE_ITEMS_WARNING]);
+    expect(tombstonesOnly.warnings).toEqual([NO_ACTIVE_WORKOUTS_WARNING]);
+
+    const exercisesOnly = await service.stage(
+      makeSnapshot({ exercises: [exerciseA] }),
+    );
+    expect(exercisesOnly.warnings).toEqual([NO_ACTIVE_WORKOUTS_WARNING]);
 
     await expect(service.stage({})).rejects.toBeInstanceOf(
       InvalidSnapshotError,
@@ -425,61 +743,63 @@ describe('snapshot service', () => {
 
   it('applies a normalized snapshot with remote origin and emits once after commit', async () => {
     const { storage, events } = trackStorage();
-    await storage.items.write((writer) =>
-      writer.put(item(ID_A, { name: 'Local' })),
-    );
+    const exerciseA = exercise(EX_A);
+    const customC = exercise(EX_C, { name: 'Custom Apply', isCustom: true });
+    const shared = template(T1, [EX_A]);
+    const completedA = completedSession(S1, SE1, SET1, EX_A);
+    const completedC = completedSession(S2, SE2, SET2, EX_C);
+    await storage.gym.exercises.write((writer) => writer.put(exerciseA));
     events.length = 0;
     const service = createSnapshotService(storage);
-    const liveNew = item(ID_B, {
-      name: 'Incoming newest',
-      updatedAt: '2026-12-01T10:00:00.000Z',
+    const incoming = makeSnapshot({
+      exercises: [customC, exerciseA],
+      workoutTemplates: [shared],
+      workoutSessions: [completedC, completedA],
     });
-    const liveOld = item(ID_B, {
-      name: 'Incoming older',
-      updatedAt: '2026-12-01T09:45:00.000Z',
+    const expected = makeSnapshot({
+      exercises: [exerciseA, customC],
+      workoutTemplates: [shared],
+      workoutSessions: [completedA, completedC],
     });
-    const deleted = item(ID_C, {
-      name: 'Deleted incoming',
-      updatedAt: '2026-12-01T10:00:00.000Z',
-      deletedAt: '2026-12-01T10:00:00.000Z',
-    });
+    const expectedOutcome = {
+      counts: {
+        exercises: 2,
+        customExercises: 1,
+        templates: 1,
+        activeSessions: 0,
+        completedSessions: 2,
+      },
+    };
     const applied: SnapshotAppliedEvent[] = [];
-    let observedWhileListening: ItemRecord[] = [];
+    let observedWhileListening: SnapshotContents | null = null;
     const unsubscribe = service.subscribe(async (event) => {
-      observedWhileListening = (await storage.snapshot.readAll()).items;
+      observedWhileListening = await storage.snapshot.readAll();
       applied.push(event);
     });
 
-    const outcome = await service.apply(
-      makeSnapshot([deleted, liveOld, liveNew]),
-    );
+    const outcome = await service.apply(incoming);
 
-    expect(outcome).toEqual({
-      counts: { items: 2, active: 1, archived: 1 },
-    });
-    expect(events).toEqual([{ stores: ['items'], origin: 'remote' }]);
+    expect(outcome).toEqual(expectedOutcome);
+    expect(events).toEqual([
+      {
+        stores: ['exercises', 'workoutTemplates', 'workoutSessions'],
+        origin: 'remote',
+      },
+    ]);
     expect(applied).toHaveLength(1);
     expect(applied[0]).toMatchObject({
-      snapshot: {
-        version: STORAGE_SNAPSHOT_VERSION,
-        exportedAt: '2026-12-01T09:30:00.000Z',
-        items: [liveNew, deleted],
-      },
-      outcome: { counts: { items: 2, active: 1, archived: 1 } },
+      snapshot: expected,
+      outcome: expectedOutcome,
     });
-    expect(observedWhileListening).toEqual([liveNew, deleted]);
-    expect(await storage.snapshot.readAll()).toEqual({
-      items: [liveNew, deleted],
-    });
+    expect(observedWhileListening).toEqual(contentsOf(expected));
+    expect(await storage.snapshot.readAll()).toEqual(contentsOf(expected));
 
     unsubscribe();
-    await service.apply(makeSnapshot([item(ID_D, { name: 'Second' })]));
+    await service.apply(makeSnapshot({ exercises: [exerciseA] }));
 
     expect(applied).toHaveLength(1);
-    expect(events).toEqual([
-      { stores: ['items'], origin: 'remote' },
-      { stores: ['items'], origin: 'remote' },
-    ]);
+    expect(events).toHaveLength(2);
+    expect(events[1]?.origin).toBe('remote');
   });
 
   it('isolates listener failures so apply resolves, commits, and runs later listeners', async () => {
@@ -491,26 +811,45 @@ describe('snapshot service', () => {
     const sibling = vi.fn();
     service.subscribe(throwing);
     service.subscribe(sibling);
-    const incoming = makeSnapshot([item(ID_A, { name: 'Incoming' })]);
+    const incoming = makeSnapshot({ exercises: [exercise(EX_A)] });
 
     await expect(service.apply(incoming)).resolves.toEqual({
-      counts: { items: 1, active: 1, archived: 0 },
+      counts: {
+        exercises: 1,
+        customExercises: 0,
+        templates: 0,
+        activeSessions: 0,
+        completedSessions: 0,
+      },
     });
 
     expect(throwing).toHaveBeenCalledOnce();
     expect(sibling).toHaveBeenCalledOnce();
     expect(sibling).toHaveBeenCalledWith({
       snapshot: incoming,
-      outcome: { counts: { items: 1, active: 1, archived: 0 } },
+      outcome: {
+        counts: {
+          exercises: 1,
+          customExercises: 0,
+          templates: 0,
+          activeSessions: 0,
+          completedSessions: 0,
+        },
+      },
     });
-    expect(events).toEqual([{ stores: ['items'], origin: 'remote' }]);
-    expect(await storage.snapshot.readAll()).toEqual({ items: incoming.items });
+    expect(events).toEqual([
+      {
+        stores: ['exercises', 'workoutTemplates', 'workoutSessions'],
+        origin: 'remote',
+      },
+    ]);
+    expect(await storage.snapshot.readAll()).toEqual(contentsOf(incoming));
   });
 
   it('rejects future-dated record timestamps and preserves local data', async () => {
     const { storage, events } = trackStorage();
-    const existing = item(ID_A, { name: 'Existing' });
-    await storage.items.write((writer) => writer.put(existing));
+    const existing = exercise(EX_B, { name: 'Existing' });
+    await storage.gym.exercises.write((writer) => writer.put(existing));
     events.length = 0;
     const service = createSnapshotService(storage);
     const applied: SnapshotAppliedEvent[] = [];
@@ -518,17 +857,53 @@ describe('snapshot service', () => {
       applied.push(event);
     });
 
+    const baseExercise = exercise(EX_A);
     const futureCases = [
-      item(ID_B, { updatedAt: '2030-01-01T00:00:00.000Z' }),
-      item(ID_C, { createdAt: '2030-01-01T00:00:00.000Z' }),
-      item(ID_D, {
-        updatedAt: '2026-12-01T09:00:00.000Z',
-        deletedAt: '2030-01-01T00:00:00.000Z',
+      makeSnapshot({
+        exercises: [exercise(EX_A, { updatedAt: FUTURE })],
+      }),
+      makeSnapshot({
+        exercises: [exercise(EX_A, { createdAt: FUTURE })],
+      }),
+      makeSnapshot({
+        exercises: [baseExercise],
+        workoutTemplates: [template(T1, [EX_A], { updatedAt: FUTURE })],
+      }),
+      makeSnapshot({
+        exercises: [baseExercise],
+        workoutTemplates: [template(T1, [EX_A], { createdAt: FUTURE })],
+      }),
+      makeSnapshot({
+        exercises: [baseExercise],
+        workoutTemplates: [template(T1, [EX_A], { deletedAt: FUTURE })],
+      }),
+      makeSnapshot({
+        exercises: [baseExercise],
+        workoutSessions: [
+          activeSession(S1, SE1, SET1, EX_A, { startedAt: FUTURE }),
+        ],
+      }),
+      makeSnapshot({
+        exercises: [baseExercise],
+        workoutSessions: [
+          activeSession(S1, SE1, SET1, EX_A, { updatedAt: FUTURE }),
+        ],
+      }),
+      makeSnapshot({
+        exercises: [baseExercise],
+        workoutSessions: [
+          completedSession(S1, SE1, SET1, EX_A, { completedAt: FUTURE }),
+        ],
+      }),
+      makeSnapshot({
+        exercises: [baseExercise],
+        workoutSessions: [
+          completedSession(S1, SE1, SET1, EX_A, { updatedAt: FUTURE }),
+        ],
       }),
     ];
 
-    for (const futureItem of futureCases) {
-      const candidate = makeSnapshot([futureItem]);
+    for (const candidate of futureCases) {
       expect(() => service.validate(candidate)).toThrow(FUTURE_SNAPSHOT_ERROR);
       expect(() => service.normalize(candidate)).toThrow(FUTURE_SNAPSHOT_ERROR);
       await expect(service.stage(candidate)).rejects.toThrow(
@@ -539,56 +914,90 @@ describe('snapshot service', () => {
       );
     }
 
-    expect(await storage.snapshot.readAll()).toEqual({ items: [existing] });
+    expect(await storage.snapshot.readAll()).toEqual({
+      exercises: [existing],
+      workoutTemplates: [],
+      workoutSessions: [],
+    });
     expect(events).toEqual([]);
     expect(applied).toEqual([]);
 
-    const futureItem = futureCases[0]!;
-    const candidate = makeSnapshot([futureItem]);
-    expect(validateSnapshot(candidate).items).toEqual([futureItem]);
+    const futureCandidate = futureCases[0]!;
+    expect(validateSnapshot(futureCandidate).exercises).toEqual(
+      futureCandidate.exercises,
+    );
     expect(() =>
-      validateSnapshot(candidate, {
+      validateSnapshot(futureCandidate, {
         now: new Date('2026-12-01T10:00:00.000Z'),
       }),
     ).toThrow(FUTURE_SNAPSHOT_ERROR);
 
     const futureExportedAt = makeSnapshot(
-      [item(ID_E)],
-      '2030-01-01T00:00:00.000Z',
+      { exercises: [baseExercise] },
+      FUTURE,
     );
     await expect(service.stage(futureExportedAt)).resolves.toMatchObject({
-      counts: { items: 1 },
+      counts: { exercises: 1 },
     });
   });
 
   it('re-imports a just-exported local snapshot within the same clock tick', async () => {
     const { storage } = trackStorage();
-    const items = createItemsService(storage);
-    const created = await items.create({ name: 'Fresh' });
-    const updated = await items.update(created.id, { name: 'Fresh updated' });
+    const exerciseTimestamp = storage.clock.nextTimestamp();
+    const freshExercise = exercise('fresh', {
+      name: 'Fresh',
+      createdAt: exerciseTimestamp,
+      updatedAt: exerciseTimestamp,
+    });
+    const templateTimestamp = storage.clock.nextTimestamp();
+    const freshTemplate = template(T1, ['fresh'], {
+      createdAt: templateTimestamp,
+      updatedAt: templateTimestamp,
+    });
+    await storage.gym.write(async (writer) => {
+      await writer.exercises.put(freshExercise);
+      await writer.workoutTemplates.put(freshTemplate);
+    });
     const service = createSnapshotService(storage);
     const exported = await service.exportLocal();
 
-    expect(exported.items).toEqual([updated]);
+    expect(exported.exercises).toEqual([freshExercise]);
+    expect(exported.workoutTemplates).toEqual([freshTemplate]);
     expect(service.validate(exported)).toEqual(exported);
     await expect(service.stage(exported)).resolves.toMatchObject({
-      counts: { items: 1, active: 1, archived: 0 },
+      counts: {
+        exercises: 1,
+        customExercises: 0,
+        templates: 1,
+        activeSessions: 0,
+        completedSessions: 0,
+      },
       warnings: [],
     });
     await expect(service.apply(exported)).resolves.toEqual({
-      counts: { items: 1, active: 1, archived: 0 },
+      counts: {
+        exercises: 1,
+        customExercises: 0,
+        templates: 1,
+        activeSessions: 0,
+        completedSessions: 0,
+      },
     });
-    expect(await storage.snapshot.readAll()).toEqual({ items: [updated] });
+    expect(await storage.snapshot.readAll()).toEqual({
+      exercises: [freshExercise],
+      workoutTemplates: [freshTemplate],
+      workoutSessions: [],
+    });
 
     expect(Date.parse(storage.clock.nextTimestamp())).toBeGreaterThan(
-      Date.parse(updated.updatedAt),
+      Date.parse(freshTemplate.updatedAt),
     );
   });
 
   it('preserves local data and emits no event when apply is invalid or unwritable', async () => {
     const { storage, events } = trackStorage();
-    const existing = item(ID_A, { name: 'Existing' });
-    await storage.items.write((writer) => writer.put(existing));
+    const existing = exercise(EX_B, { name: 'Existing' });
+    await storage.gym.exercises.write((writer) => writer.put(existing));
     events.length = 0;
     const service = createSnapshotService(storage);
     const applied: SnapshotAppliedEvent[] = [];
@@ -599,7 +1008,11 @@ describe('snapshot service', () => {
     await expect(service.apply({ version: 99 })).rejects.toBeInstanceOf(
       InvalidSnapshotError,
     );
-    expect(await storage.snapshot.readAll()).toEqual({ items: [existing] });
+    expect(await storage.snapshot.readAll()).toEqual({
+      exercises: [existing],
+      workoutTemplates: [],
+      workoutSessions: [],
+    });
     expect(events).toEqual([]);
     expect(applied).toEqual([]);
 
@@ -608,11 +1021,15 @@ describe('snapshot service', () => {
       .mockRejectedValueOnce(new Error('write failed'));
 
     await expect(
-      service.apply(makeSnapshot([item(ID_B, { name: 'Incoming' })])),
+      service.apply(makeSnapshot({ exercises: [exercise(EX_A)] })),
     ).rejects.toThrow('write failed');
     replaceSpy.mockRestore();
 
-    expect(await storage.snapshot.readAll()).toEqual({ items: [existing] });
+    expect(await storage.snapshot.readAll()).toEqual({
+      exercises: [existing],
+      workoutTemplates: [],
+      workoutSessions: [],
+    });
     expect(events).toEqual([]);
     expect(applied).toEqual([]);
   });

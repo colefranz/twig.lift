@@ -25,6 +25,10 @@ export interface RestoreSnapshotDialogProps {
   readonly onConfirm: () => void;
 }
 
+function countLabel(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
 export function RestoreSnapshotDialog({
   open,
   title,
@@ -62,13 +66,13 @@ export function RestoreSnapshotDialog({
                 </Typography>
               ) : null}
               <DialogContentText>
-                {`Incoming backup: ${staged.counts.active} active and ${staged.counts.archived} archived.`}
+                {`Incoming backup: ${countLabel(staged.counts.exercises, 'exercise', 'exercises')} (${staged.counts.customExercises} custom), ${countLabel(staged.counts.templates, 'template', 'templates')}, ${staged.counts.activeSessions} active and ${staged.counts.completedSessions} completed sessions.`}
               </DialogContentText>
               <DialogContentText>
-                {`This device currently has ${staged.localCounts.items} items.`}
+                {`This device currently has ${countLabel(staged.localCounts.exercises, 'exercise', 'exercises')}, ${countLabel(staged.localCounts.templates, 'template', 'templates')}, ${staged.localCounts.activeSessions} active and ${staged.localCounts.completedSessions} completed sessions.`}
               </DialogContentText>
               <DialogContentText id={warningId}>
-                Restoring replaces all local items on this device. Device
+                Restoring replaces all local workout data on this device. Device
                 settings are not changed.
               </DialogContentText>
               <Stack spacing={0.5}>

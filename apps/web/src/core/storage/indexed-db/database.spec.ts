@@ -1,15 +1,25 @@
 import 'fake-indexeddb/auto';
-import { itemRecordSchema } from '@branz/contracts';
+import {
+  exerciseRecordSchema,
+  normalizeExerciseName,
+  workoutSessionSchema,
+  workoutTemplateSchema,
+} from '@branz/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   DATABASE_NAME,
   DATABASE_VERSION,
-  ITEMS_BY_UPDATED_INDEX,
-  ITEMS_STORE,
+  EXERCISES_BY_NAME_KEY_INDEX,
+  EXERCISES_STORE,
+  GYM_STORES,
+  WORKOUT_SESSIONS_BY_STARTED_INDEX,
+  WORKOUT_SESSIONS_BY_STATUS_INDEX,
+  WORKOUT_SESSIONS_STORE,
+  WORKOUT_TEMPLATES_STORE,
   createAppDatabase,
   type AppDatabaseOptions,
 } from './database';
-import { V1_ITEMS_FIXTURE, V1_SCHEMA_FIXTURE } from './v1-fixture';
+import { V1_GYM_FIXTURE, V1_SCHEMA_FIXTURE } from './v1-fixture';
 
 const databaseNames = new Set<string>();
 const openDatabases: Array<ReturnType<typeof createAppDatabase>> = [];
@@ -44,10 +54,6 @@ afterEach(async () => {
   }
   databaseNames.clear();
 });
-
-function sorted<T extends { id: string }>(records: readonly T[]): T[] {
-  return [...records].sort((left, right) => left.id.localeCompare(right.id));
-}
 
 function openDatabaseSchema(name: string): Promise<{
   version: number;
@@ -88,15 +94,28 @@ function openDatabaseSchema(name: string): Promise<{
 }
 
 describe('app database physical contract', () => {
-  it('creates the pinned v1 schema with only the items store', async () => {
+  it('pins the v1 gym schema stores and indexes', async () => {
     expect(DATABASE_NAME).toBe(V1_SCHEMA_FIXTURE.databaseName);
     expect(DATABASE_VERSION).toBe(V1_SCHEMA_FIXTURE.version);
-    expect([ITEMS_STORE]).toEqual(['items']);
-    expect([ITEMS_BY_UPDATED_INDEX]).toEqual(['by_updated']);
+    expect(GYM_STORES).toEqual([
+      'exercises',
+      'workoutTemplates',
+      'workoutSessions',
+    ]);
+    expect([
+      EXERCISES_STORE,
+      WORKOUT_TEMPLATES_STORE,
+      WORKOUT_SESSIONS_STORE,
+    ]).toEqual(['exercises', 'workoutTemplates', 'workoutSessions']);
+    expect([
+      EXERCISES_BY_NAME_KEY_INDEX,
+      WORKOUT_SESSIONS_BY_STATUS_INDEX,
+      WORKOUT_SESSIONS_BY_STARTED_INDEX,
+    ]).toEqual(['byNameKey', 'byStatus', 'byStarted']);
 
     const name = databaseName();
     const database = createTestDatabase({ databaseName: name });
-    await database.read(['items'], (stores) => stores.items.count());
+    await database.read(['exercises'], (stores) => stores.exercises.count());
 
     const schema = await openDatabaseSchema(name);
     expect(schema).toEqual({
@@ -105,45 +124,100 @@ describe('app database physical contract', () => {
     });
   });
 
-  it('round-trips fixture records with tombstones and the by_updated index', async () => {
-    for (const item of V1_ITEMS_FIXTURE) {
-      expect(itemRecordSchema.parse(item)).toEqual(item);
+  it('round-trips fixture records and indexes across gym stores', async () => {
+    for (const exercise of V1_GYM_FIXTURE.exercises) {
+      expect(exerciseRecordSchema.parse(exercise)).toEqual(exercise);
+    }
+    for (const template of V1_GYM_FIXTURE.workoutTemplates) {
+      expect(workoutTemplateSchema.parse(template)).toEqual(template);
+    }
+    for (const session of V1_GYM_FIXTURE.workoutSessions) {
+      expect(workoutSessionSchema.parse(session)).toEqual(session);
     }
 
     const name = databaseName();
     const database = createTestDatabase({ databaseName: name });
-    await database.write(['items'], async (stores) => {
-      for (const item of V1_ITEMS_FIXTURE) {
-        await stores.items.put(item);
+    await database.write(GYM_STORES, async (stores) => {
+      for (const exercise of V1_GYM_FIXTURE.exercises) {
+        await stores.exercises.put(exercise);
+      }
+      for (const template of V1_GYM_FIXTURE.workoutTemplates) {
+        await stores.workoutTemplates.put(template);
+      }
+      for (const session of V1_GYM_FIXTURE.workoutSessions) {
+        await stores.workoutSessions.put(session);
       }
     });
 
     const reader = createTestDatabase({ databaseName: name });
-    const result = await reader.read(['items'], async (stores) => ({
-      all: await stores.items.getAll(),
-      byId: await stores.items.get(V1_ITEMS_FIXTURE[0].id),
-      byUpdated: await stores.items.getAllByIndex(ITEMS_BY_UPDATED_INDEX),
+    const firstExercise = V1_GYM_FIXTURE.exercises[0];
+    const result = await reader.read(GYM_STORES, async (stores) => ({
+      exercises: await stores.exercises.getAll(),
+      exerciseById: await stores.exercises.get(firstExercise.id),
+      exerciseByNameKey: await stores.exercises.getByIndex(
+        EXERCISES_BY_NAME_KEY_INDEX,
+        firstExercise.nameKey,
+      ),
+      templates: await stores.workoutTemplates.getAll(),
+      sessions: await stores.workoutSessions.getAll(),
+      activeSessions: await stores.workoutSessions.getAllByIndex(
+        WORKOUT_SESSIONS_BY_STATUS_INDEX,
+        'active',
+      ),
+      sessionsByStarted: await stores.workoutSessions.getAllByIndex(
+        WORKOUT_SESSIONS_BY_STARTED_INDEX,
+      ),
     }));
 
-    expect(sorted(result.all)).toEqual(sorted(V1_ITEMS_FIXTURE));
-    expect(result.byId).toEqual(V1_ITEMS_FIXTURE[0]);
-    expect(result.byUpdated).toEqual(
-      [...V1_ITEMS_FIXTURE].sort((left, right) =>
-        left.updatedAt.localeCompare(right.updatedAt),
-      ),
+    expect(result.exercises).toEqual(V1_GYM_FIXTURE.exercises);
+    expect(result.exerciseById).toEqual(firstExercise);
+    expect(result.exerciseByNameKey).toEqual(firstExercise);
+    expect(result.templates).toEqual(V1_GYM_FIXTURE.workoutTemplates);
+    expect(result.sessions).toEqual(V1_GYM_FIXTURE.workoutSessions);
+    expect(result.activeSessions).toEqual([V1_GYM_FIXTURE.workoutSessions[0]]);
+    expect(result.sessionsByStarted).toEqual([
+      V1_GYM_FIXTURE.workoutSessions[1],
+      V1_GYM_FIXTURE.workoutSessions[0],
+    ]);
+    expect(
+      result.templates.some((template) => template.deletedAt !== null),
+    ).toBe(true);
+  });
+
+  it('enforces the unique byNameKey index', async () => {
+    const database = createTestDatabase({ databaseName: databaseName() });
+    const original = V1_GYM_FIXTURE.exercises[0];
+    await database.write(GYM_STORES, (stores) =>
+      stores.exercises.put(original),
     );
-    expect(result.all.some((item) => item.deletedAt !== null)).toBe(true);
+
+    const duplicate = {
+      ...original,
+      id: 'second-fixture-curl',
+      name: 'Fixture Curl',
+      nameKey: normalizeExerciseName('Fixture Curl'),
+    };
+
+    await expect(
+      database.write(GYM_STORES, (stores) => stores.exercises.put(duplicate)),
+    ).rejects.toThrow();
+    expect(
+      await database.read(GYM_STORES, (stores) => stores.exercises.getAll()),
+    ).toEqual([original]);
   });
 
   it('rejects malformed records through the write codec', async () => {
     const database = createTestDatabase({ databaseName: databaseName() });
-    const malformed = { ...V1_ITEMS_FIXTURE[0], createdAt: 'yesterday' };
+    const malformed = {
+      ...V1_GYM_FIXTURE.exercises[0],
+      createdAt: 'yesterday',
+    };
 
     await expect(
-      database.write(['items'], (stores) => stores.items.put(malformed)),
+      database.write(GYM_STORES, (stores) => stores.exercises.put(malformed)),
     ).rejects.toThrow();
     expect(
-      await database.read(['items'], (stores) => stores.items.getAll()),
+      await database.read(GYM_STORES, (stores) => stores.exercises.getAll()),
     ).toEqual([]);
   });
 

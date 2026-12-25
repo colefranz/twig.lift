@@ -1,100 +1,157 @@
 import { describe, expect, it } from 'vitest';
 import {
   STORAGE_SNAPSHOT_VERSION,
-  itemDraftSchema,
-  itemRecordSchema,
+  normalizeExerciseName,
   storageSnapshotSchema,
 } from './index.js';
 
-const validItem = {
-  id: '0f8fad5b-d9cb-469f-a165-70867728950e',
-  name: 'Example item',
-  notes: 'some notes',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-02T00:00:00.000Z',
+const TIMESTAMP = '2026-01-01T00:00:00.000Z';
+const TEMPLATE_ID = '00000000-0000-4000-8000-000000000001';
+const SESSION_ID = '00000000-0000-4000-8000-000000000002';
+const SECOND_SESSION_ID = '00000000-0000-4000-8000-000000000003';
+const EXERCISE_ENTRY_ID = '00000000-0000-4000-8000-000000000004';
+const SECOND_EXERCISE_ENTRY_ID = '00000000-0000-4000-8000-000000000005';
+const SET_ID = '00000000-0000-4000-8000-000000000006';
+const SECOND_SET_ID = '00000000-0000-4000-8000-000000000007';
+
+const exercise = {
+  id: 'barbell-bench-press',
+  name: 'Barbell Bench Press',
+  nameKey: normalizeExerciseName('Barbell Bench Press'),
+  isCustom: false,
+  createdAt: TIMESTAMP,
+  updatedAt: TIMESTAMP,
+};
+
+const template = {
+  id: TEMPLATE_ID,
+  name: 'Push day',
+  exerciseIds: ['barbell-bench-press'],
+  createdAt: TIMESTAMP,
+  updatedAt: TIMESTAMP,
   deletedAt: null,
 };
 
-describe('itemRecordSchema', () => {
-  it('accepts a valid record', () => {
-    expect(itemRecordSchema.parse(validItem)).toEqual(validItem);
-  });
+function activeSession(id: string, exerciseEntryId: string, setId: string) {
+  return {
+    id,
+    templateId: TEMPLATE_ID,
+    name: 'Push day',
+    status: 'active' as const,
+    startedAt: TIMESTAMP,
+    completedAt: null,
+    updatedAt: TIMESTAMP,
+    exercises: [
+      {
+        id: exerciseEntryId,
+        exerciseId: 'barbell-bench-press',
+        sets: [{ id: setId, weight: null, reps: null, parentSetId: null }],
+      },
+    ],
+  };
+}
 
-  it('applies defaults for notes and deletedAt', () => {
-    const parsed = itemRecordSchema.parse({
-      ...validItem,
-      notes: undefined,
-      deletedAt: undefined,
-    });
-
-    expect(parsed.notes).toBe('');
-    expect(parsed.deletedAt).toBeNull();
-  });
-
-  it('trims the name and rejects blank names', () => {
-    expect(
-      itemRecordSchema.parse({ ...validItem, name: '  trimmed  ' }).name,
-    ).toBe('trimmed');
-    expect(() =>
-      itemRecordSchema.parse({ ...validItem, name: '   ' }),
-    ).toThrow();
-  });
-
-  it('rejects invalid ids and timestamps', () => {
-    expect(() =>
-      itemRecordSchema.parse({ ...validItem, id: 'not-a-uuid' }),
-    ).toThrow();
-    expect(() =>
-      itemRecordSchema.parse({ ...validItem, createdAt: 'yesterday' }),
-    ).toThrow();
-  });
-});
-
-describe('itemDraftSchema', () => {
-  it('trims the name and defaults notes', () => {
-    expect(itemDraftSchema.parse({ name: '  Draft  ' })).toEqual({
-      name: 'Draft',
-      notes: '',
-    });
-  });
-
-  it('keeps provided notes', () => {
-    expect(itemDraftSchema.parse({ name: 'Draft', notes: 'details' })).toEqual({
-      name: 'Draft',
-      notes: 'details',
-    });
-  });
-
-  it('rejects blank names', () => {
-    expect(() => itemDraftSchema.parse({ name: '   ' })).toThrow();
-  });
-
-  it('rejects names longer than 200 characters', () => {
-    expect(() => itemDraftSchema.parse({ name: 'x'.repeat(201) })).toThrow();
-    expect(itemDraftSchema.parse({ name: 'x'.repeat(200) }).name).toHaveLength(
-      200,
-    );
-  });
-});
+function makeSnapshot(overrides: Record<string, unknown> = {}) {
+  return {
+    version: STORAGE_SNAPSHOT_VERSION,
+    exportedAt: '2026-01-02T00:00:00.000Z',
+    exercises: [exercise],
+    workoutTemplates: [template],
+    workoutSessions: [activeSession(SESSION_ID, EXERCISE_ENTRY_ID, SET_ID)],
+    ...overrides,
+  };
+}
 
 describe('storageSnapshotSchema', () => {
-  it('accepts a versioned snapshot with items', () => {
-    const snapshot = {
-      version: STORAGE_SNAPSHOT_VERSION,
-      exportedAt: '2026-01-03T00:00:00.000Z',
-      items: [validItem],
-    };
+  it('accepts a versioned snapshot with gym records', () => {
+    const snapshot = makeSnapshot();
 
     expect(storageSnapshotSchema.parse(snapshot)).toEqual(snapshot);
   });
 
-  it('rejects unsupported versions', () => {
+  it('strips unknown top-level, record, and nested fields', () => {
+    const snapshot = makeSnapshot();
+    const parsed = storageSnapshotSchema.parse({
+      ...snapshot,
+      ignoredTopLevel: true,
+      exercises: [{ ...exercise, ignoredExercise: true }],
+      workoutTemplates: [{ ...template, ignoredTemplate: true }],
+      workoutSessions: [
+        {
+          ...snapshot.workoutSessions[0]!,
+          ignoredSession: true,
+          exercises: [
+            {
+              ...snapshot.workoutSessions[0]!.exercises[0]!,
+              ignoredExerciseEntry: true,
+              sets: [
+                {
+                  ...snapshot.workoutSessions[0]!.exercises[0]!.sets[0]!,
+                  ignoredSet: true,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(parsed).toEqual(snapshot);
+  });
+
+  it('rejects unsupported versions and legacy item snapshots', () => {
+    expect(() =>
+      storageSnapshotSchema.parse(
+        makeSnapshot({ version: STORAGE_SNAPSHOT_VERSION + 1 }),
+      ),
+    ).toThrow();
     expect(() =>
       storageSnapshotSchema.parse({
-        version: STORAGE_SNAPSHOT_VERSION + 1,
-        exportedAt: '2026-01-03T00:00:00.000Z',
+        version: STORAGE_SNAPSHOT_VERSION,
+        exportedAt: '2026-01-02T00:00:00.000Z',
         items: [],
       }),
+    ).toThrow();
+  });
+
+  it('rejects snapshots that violate gym invariants', () => {
+    expect(() =>
+      storageSnapshotSchema.parse(
+        makeSnapshot({
+          exercises: [
+            exercise,
+            {
+              ...exercise,
+              id: 'second-bench',
+              name: ' barbell   BENCH press ',
+              nameKey: normalizeExerciseName(' barbell   BENCH press '),
+            },
+          ],
+        }),
+      ),
+    ).toThrow();
+
+    expect(() =>
+      storageSnapshotSchema.parse(
+        makeSnapshot({
+          workoutTemplates: [{ ...template, exerciseIds: ['missing'] }],
+        }),
+      ),
+    ).toThrow();
+
+    expect(() =>
+      storageSnapshotSchema.parse(
+        makeSnapshot({
+          workoutSessions: [
+            activeSession(SESSION_ID, EXERCISE_ENTRY_ID, SET_ID),
+            activeSession(
+              SECOND_SESSION_ID,
+              SECOND_EXERCISE_ENTRY_ID,
+              SECOND_SET_ID,
+            ),
+          ],
+        }),
+      ),
     ).toThrow();
   });
 });

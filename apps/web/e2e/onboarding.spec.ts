@@ -50,7 +50,9 @@ test('completes onboarding from the landing CTA and opens the app', async ({
   await page.getByRole('button', { name: 'Open app' }).click();
 
   await expect(page).toHaveURL(/\/home\/?$/);
-  await expect(page.getByRole('button', { name: 'Add item' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Workouts', level: 1 }),
+  ).toBeVisible();
 
   const stored = await page.evaluate(
     ({ accountKey, doneKey, sessionKey }) => ({
@@ -132,7 +134,9 @@ test('redirects completed onboarding to the home page', async ({ page }) => {
   await page.goto('./onboarding/');
 
   await expect(page).toHaveURL(/\/home\/?$/);
-  await expect(page.getByRole('button', { name: 'Add item' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Workouts', level: 1 }),
+  ).toBeVisible();
 });
 
 test('restarts for a stale finish session without an account', async ({

@@ -44,8 +44,9 @@ export function TransferImportSection({
             Transfer code
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Copy a transfer code to move items to another device, or paste a
-            code to review and restore. Device settings are not included.
+            Copy a transfer code to move your workout data to another device, or
+            paste a code to review and restore. Device settings are not
+            included.
           </Typography>
           <Button variant="outlined" onClick={onCopy} disabled={busy}>
             {isCopying ? 'Copying…' : 'Copy transfer code'}

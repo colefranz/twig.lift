@@ -1,9 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { SnapshotService } from '../../core/snapshot';
 import type { Storage } from '../../core/storage';
-import { itemsKeys } from './query-keys';
+import { gymKeys } from './query-keys';
 
-export function invalidatesItemsOnWrite(
+export function invalidatesGymOnWrite(
   storage: Storage,
   queryClient: Pick<QueryClient, 'invalidateQueries'>,
 ): () => void {
@@ -11,15 +11,15 @@ export function invalidatesItemsOnWrite(
     if (event.origin !== 'local') {
       return;
     }
-    void queryClient.invalidateQueries({ queryKey: itemsKeys.all });
+    void queryClient.invalidateQueries({ queryKey: gymKeys.all });
   });
 }
 
-export function invalidatesItemsOnSnapshotApplied(
+export function invalidatesGymOnSnapshotApplied(
   snapshot: Pick<SnapshotService, 'subscribe'>,
   queryClient: Pick<QueryClient, 'invalidateQueries'>,
 ): () => void {
   return snapshot.subscribe(() => {
-    void queryClient.invalidateQueries({ queryKey: itemsKeys.all });
+    void queryClient.invalidateQueries({ queryKey: gymKeys.all });
   });
 }

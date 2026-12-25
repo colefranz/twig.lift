@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { openAsUser } from './support';
 
-test('renders the home heading and active home tab', async ({ page }) => {
+test('renders the Workouts heading and active Home tab', async ({ page }) => {
   await openAsUser(page);
 
   const heading = page.getByRole('heading', {
-    name: 'twig.lift',
+    name: 'Workouts',
     level: 1,
   });
 

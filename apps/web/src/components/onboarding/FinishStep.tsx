@@ -27,7 +27,7 @@ export function FinishStep({ accountName }: OnboardingStepProps) {
               {"You're all set"}
             </Typography>
             <Typography color="text.secondary">
-              {`Nice work, ${accountName}. Your app is ready — add your first item whenever you like.`}
+              {`Nice work, ${accountName}. Your app is ready — build your first workout whenever you like.`}
             </Typography>
           </>
         ) : (

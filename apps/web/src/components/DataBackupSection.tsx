@@ -37,8 +37,9 @@ export function DataBackupSection({
             Backup &amp; restore
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Export all items, including archived items, to a JSON file, or
-            restore a backup file. Device settings are not included.
+            Export all workout data, including templates and session history, to
+            a JSON file, or restore a backup file. Device settings are not
+            included.
           </Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
             <Button variant="contained" onClick={onExport} disabled={busy}>
