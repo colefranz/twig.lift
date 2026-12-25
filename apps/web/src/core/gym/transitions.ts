@@ -74,7 +74,7 @@ function locateSet(
       return { exercise, index, set: exercise.sets[index]! };
     }
   }
-  throw new GymNotFoundError('Set not found in the active session.');
+  throw new GymNotFoundError('Set not found in the active session.', 'set');
 }
 
 function replaceExercise(
@@ -251,7 +251,10 @@ export function removeSessionExercise(
 ): WorkoutSession {
   requireActive(session);
   if (!session.exercises.some((entry) => entry.id === sessionExerciseId)) {
-    throw new GymNotFoundError('Session exercise not found.');
+    throw new GymNotFoundError(
+      'Session exercise not found.',
+      'session-exercise',
+    );
   }
   return {
     ...session,

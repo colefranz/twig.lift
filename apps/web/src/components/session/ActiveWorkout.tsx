@@ -1,0 +1,492 @@
+'use client';
+
+import type { ExerciseRecord, WorkoutSession } from '@branz/contracts';
+import {
+  Alert,
+  Box,
+  Button,
+  Container,
+  IconButton,
+  Stack,
+  Typography,
+} from '@mui/material';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { GymNotFoundError, GymValidationError } from '../../core/gym/errors';
+import { useFindOrCreateExercise } from '../../hooks/useGymCommands';
+import { useActiveSession, useExercises } from '../../hooks/useGymQueries';
+import { useSessionCommandQueue } from '../../hooks/useSessionCommandQueue';
+import { useStorageState } from '../../lib/storage/storage-context';
+import { ArrowBackIcon } from '../AppIcons';
+import { ExerciseCombobox } from '../exercises/ExerciseCombobox';
+import { ScreenToolbar } from '../ScreenToolbar';
+import { SessionExerciseCard } from './SessionExerciseCard';
+
+function BackLink() {
+  return (
+    <IconButton
+      component={Link}
+      href="/home"
+      aria-label="Back to workouts"
+      size="small"
+      sx={{ minWidth: 44, minHeight: 44 }}
+    >
+      <ArrowBackIcon fontSize="small" />
+    </IconButton>
+  );
+}
+
+function ActiveStateScreen({ children }: { readonly children: ReactNode }) {
+  return (
+    <>
+      <ScreenToolbar leading={<BackLink />} title="Active workout" />
+      <Container maxWidth="sm" sx={{ py: 3 }}>
+        {children}
+      </Container>
+    </>
+  );
+}
+
+function ActiveLoadingState() {
+  return (
+    <Box
+      role="status"
+      aria-busy
+      aria-label="Loading active workout"
+      sx={{ display: 'flex', justifyContent: 'center', py: 6 }}
+    >
+      <Typography color="text.secondary">Loading…</Typography>
+    </Box>
+  );
+}
+
+interface ActiveErrorStateProps {
+  readonly message: string;
+  readonly onRetry?: () => void;
+}
+
+function ActiveErrorState({ message, onRetry }: ActiveErrorStateProps) {
+  return (
+    <Stack spacing={2}>
+      <Alert severity="error">{message}</Alert>
+      <Stack direction="row" sx={{ gap: 1 }}>
+        {onRetry ? (
+          <Button variant="outlined" size="small" onClick={onRetry}>
+            Try again
+          </Button>
+        ) : null}
+        <Button component={Link} href="/home" variant="outlined" size="small">
+          Back to home
+        </Button>
+      </Stack>
+    </Stack>
+  );
+}
+
+function ActiveEmptyState() {
+  return (
+    <Stack spacing={2}>
+      <Typography component="h2" variant="subtitle1">
+        No active workout.
+      </Typography>
+      <Typography color="text.secondary">
+        Start a workout from Home to begin.
+      </Typography>
+      <Box>
+        <Button component={Link} href="/home" variant="outlined" size="small">
+          Back to home
+        </Button>
+      </Box>
+    </Stack>
+  );
+}
+
+function commandErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof GymNotFoundError) {
+    switch (error.subject) {
+      case 'active-session':
+        return 'This workout is no longer active.';
+      case 'set':
+        return 'That set is no longer available.';
+      case 'session-exercise':
+        return 'That exercise is no longer in this workout.';
+      case 'exercise':
+        return 'That exercise could not be found.';
+      case 'template':
+        return 'That workout could not be found.';
+      default:
+        return fallback;
+    }
+  }
+  if (error instanceof GymValidationError) {
+    const message = error.message.trim();
+    return message.length > 0 ? message : fallback;
+  }
+  return fallback;
+}
+
+interface ActiveWorkoutSessionProps {
+  readonly session: WorkoutSession;
+  readonly exercises: readonly ExerciseRecord[];
+  readonly finishing: boolean;
+  readonly onFinishingChange: (finishing: boolean) => void;
+}
+
+function ActiveWorkoutSession({
+  session,
+  exercises,
+  finishing,
+  onFinishingChange,
+}: ActiveWorkoutSessionProps) {
+  const router = useRouter();
+  const queue = useSessionCommandQueue();
+  const findOrCreateExercise = useFindOrCreateExercise();
+  const [localExercises, setLocalExercises] = useState<
+    Record<string, ExerciseRecord>
+  >({});
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
+    () => new Set(session.exercises[0] ? [session.exercises[0].id] : []),
+  );
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [structuralPending, setStructuralPending] = useState(false);
+  const finishRequestedRef = useRef(false);
+  const structuralPendingRef = useRef(false);
+  const finishingRef = useRef(finishing);
+  const sessionRef = useRef(session);
+  useEffect(() => {
+    finishingRef.current = finishing;
+  }, [finishing]);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  const mergedExercises = useMemo(() => {
+    const extras = Object.values(localExercises);
+    if (extras.length === 0) {
+      return exercises;
+    }
+    const known = new Set(exercises.map((exercise) => exercise.id));
+    return [
+      ...exercises,
+      ...extras.filter((exercise) => !known.has(exercise.id)),
+    ];
+  }, [exercises, localExercises]);
+
+  const exerciseById = useMemo(
+    () =>
+      new Map(
+        mergedExercises.map((exercise) => [exercise.id, exercise] as const),
+      ),
+    [mergedExercises],
+  );
+
+  const selectedExerciseIds = useMemo(
+    () => session.exercises.map((entry) => entry.exerciseId),
+    [session.exercises],
+  );
+
+  const structuralDisabled = finishing || structuralPending;
+
+  const runCommand = (
+    command: Promise<WorkoutSession>,
+    fallbackMessage: string,
+  ): Promise<void> => {
+    setActionError(null);
+    return command.then(
+      () => {},
+      (error: unknown) => {
+        setActionError(commandErrorMessage(error, fallbackMessage));
+        throw error;
+      },
+    );
+  };
+
+  const startStructural = () => {
+    structuralPendingRef.current = true;
+    setStructuralPending(true);
+  };
+
+  const endStructural = () => {
+    structuralPendingRef.current = false;
+    setStructuralPending(false);
+  };
+
+  const runStructural = (
+    command: Promise<WorkoutSession>,
+    fallbackMessage: string,
+    onSuccess?: (nextSession: WorkoutSession) => void,
+  ) => {
+    setActionError(null);
+    startStructural();
+    void command
+      .then((nextSession) => {
+        onSuccess?.(nextSession);
+      })
+      .catch((error: unknown) => {
+        setActionError(commandErrorMessage(error, fallbackMessage));
+      })
+      .finally(endStructural);
+  };
+
+  const rememberExercise = (exercise: ExerciseRecord) => {
+    setLocalExercises((previous) => {
+      if (previous[exercise.id]) {
+        return previous;
+      }
+      return { ...previous, [exercise.id]: exercise };
+    });
+  };
+
+  const handleToggle = (sessionExerciseId: string) => {
+    setExpandedIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(sessionExerciseId)) {
+        next.delete(sessionExerciseId);
+      } else {
+        next.add(sessionExerciseId);
+      }
+      return next;
+    });
+  };
+
+  const handleSetWeight = (
+    setId: string,
+    weight: number | null,
+  ): Promise<void> | void => {
+    if (finishing) {
+      return Promise.reject(new Error('This workout is being finished.'));
+    }
+    return runCommand(
+      queue.setWeight(setId, weight),
+      'Could not update this set.',
+    );
+  };
+
+  const handleSetReps = (
+    setId: string,
+    reps: number | null,
+  ): Promise<void> | void => {
+    if (finishing) {
+      return Promise.reject(new Error('This workout is being finished.'));
+    }
+    return runCommand(queue.setReps(setId, reps), 'Could not update this set.');
+  };
+
+  const handleAddDrop = (parentSetId: string) => {
+    if (structuralDisabled) {
+      return;
+    }
+    runStructural(queue.addDropSet(parentSetId), 'Could not add a drop set.');
+  };
+
+  const handleRemoveSet = (setId: string) => {
+    if (structuralDisabled) {
+      return;
+    }
+    runStructural(queue.removeSet(setId), 'Could not remove this set.');
+  };
+
+  const handleRemoveExercise = (sessionExerciseId: string) => {
+    if (structuralDisabled) {
+      return;
+    }
+    runStructural(
+      queue.removeExercise(sessionExerciseId),
+      'Could not remove this exercise.',
+    );
+  };
+
+  const handleAddExercise = async (exercise: ExerciseRecord) => {
+    if (finishingRef.current) {
+      setActionError('This workout is being finished.');
+      return;
+    }
+    const existingEntry = sessionRef.current.exercises.find(
+      (entry) => entry.exerciseId === exercise.id,
+    );
+    if (existingEntry) {
+      setExpandedIds((previous) => new Set(previous).add(existingEntry.id));
+      return;
+    }
+    if (structuralPendingRef.current) {
+      setActionError('Another change is still being saved. Try again.');
+      return;
+    }
+    setActionError(null);
+    startStructural();
+    try {
+      const nextSession = await queue.addExercise(exercise.id);
+      rememberExercise(exercise);
+      const added = nextSession.exercises.find(
+        (entry) => entry.exerciseId === exercise.id,
+      );
+      if (added) {
+        setExpandedIds((previous) => new Set(previous).add(added.id));
+      }
+    } catch (error: unknown) {
+      setActionError(
+        commandErrorMessage(error, 'Could not add this exercise.'),
+      );
+    } finally {
+      endStructural();
+    }
+  };
+
+  const handleCreateExercise = async (
+    name: string,
+  ): Promise<ExerciseRecord> => {
+    const record = await findOrCreateExercise.mutateAsync(name);
+    rememberExercise(record);
+    return record;
+  };
+
+  const handleFinish = () => {
+    if (finishing || finishRequestedRef.current) {
+      return;
+    }
+    finishRequestedRef.current = true;
+    setActionError(null);
+    onFinishingChange(true);
+    void (async () => {
+      try {
+        await queue.finish();
+        router.replace('/home');
+        finishRequestedRef.current = false;
+        onFinishingChange(false);
+      } catch (error: unknown) {
+        finishRequestedRef.current = false;
+        onFinishingChange(false);
+        setActionError(
+          commandErrorMessage(error, 'Could not finish this workout.'),
+        );
+      }
+    })();
+  };
+
+  return (
+    <>
+      <ScreenToolbar
+        leading={<BackLink />}
+        title={session.name}
+        actions={
+          <Button
+            variant="contained"
+            size="small"
+            onClick={handleFinish}
+            disabled={finishing}
+          >
+            Finish
+          </Button>
+        }
+      />
+      <Container maxWidth="sm" sx={{ py: 3 }}>
+        <Stack spacing={2}>
+          {actionError ? <Alert severity="error">{actionError}</Alert> : null}
+          {session.exercises.map((exerciseEntry) => {
+            const exercise = exerciseById.get(exerciseEntry.exerciseId);
+            const exerciseName = exercise?.name ?? 'Unknown exercise';
+            return (
+              <SessionExerciseCard
+                key={exerciseEntry.id}
+                exerciseEntry={exerciseEntry}
+                exerciseName={exerciseName}
+                expanded={expandedIds.has(exerciseEntry.id)}
+                inputDisabled={finishing}
+                structuralDisabled={structuralDisabled}
+                onToggle={() => handleToggle(exerciseEntry.id)}
+                onRemove={() => handleRemoveExercise(exerciseEntry.id)}
+                onSetWeight={handleSetWeight}
+                onSetReps={handleSetReps}
+                onAddDrop={handleAddDrop}
+                onRemoveSet={handleRemoveSet}
+              />
+            );
+          })}
+          <Box sx={{ pt: 1 }}>
+            <ExerciseCombobox
+              label="Add exercise to session"
+              placeholder="Add exercise to session…"
+              exercises={mergedExercises}
+              selectedExerciseIds={selectedExerciseIds}
+              onSelectExercise={handleAddExercise}
+              onCreateExercise={handleCreateExercise}
+              disabled={structuralDisabled}
+            />
+          </Box>
+        </Stack>
+      </Container>
+    </>
+  );
+}
+
+export function ActiveWorkout() {
+  const storageState = useStorageState();
+  const activeQuery = useActiveSession();
+  const exercisesQuery = useExercises();
+  const [finishing, setFinishing] = useState(false);
+
+  if (storageState.status === 'loading') {
+    return (
+      <ActiveStateScreen>
+        <ActiveLoadingState />
+      </ActiveStateScreen>
+    );
+  }
+
+  if (storageState.status === 'error') {
+    return (
+      <ActiveStateScreen>
+        <ActiveErrorState
+          message={storageState.message}
+          onRetry={storageState.retry}
+        />
+      </ActiveStateScreen>
+    );
+  }
+
+  const activeLoading =
+    activeQuery.isPending ||
+    (activeQuery.data === null && activeQuery.isFetching) ||
+    exercisesQuery.isPending;
+  if (activeLoading) {
+    return (
+      <ActiveStateScreen>
+        <ActiveLoadingState />
+      </ActiveStateScreen>
+    );
+  }
+
+  if (activeQuery.isError || exercisesQuery.isError) {
+    return (
+      <ActiveStateScreen>
+        <ActiveErrorState
+          message="The active workout could not be loaded."
+          onRetry={() => {
+            void activeQuery.refetch();
+            void exercisesQuery.refetch();
+          }}
+        />
+      </ActiveStateScreen>
+    );
+  }
+
+  const activeSession = activeQuery.data ?? null;
+  if (!activeSession) {
+    return (
+      <ActiveStateScreen>
+        {finishing ? <ActiveLoadingState /> : <ActiveEmptyState />}
+      </ActiveStateScreen>
+    );
+  }
+
+  return (
+    <ActiveWorkoutSession
+      key={activeSession.id}
+      session={activeSession}
+      exercises={exercisesQuery.data ?? []}
+      finishing={finishing}
+      onFinishingChange={setFinishing}
+    />
+  );
+}

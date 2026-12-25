@@ -1,0 +1,105 @@
+import type { SessionSet } from '@branz/contracts';
+
+export type SessionSetKind = 'working' | 'drop';
+
+interface SessionSetDescriptionBase {
+  readonly set: SessionSet;
+  readonly isTrailingPlaceholder: boolean;
+  readonly filled: boolean;
+  readonly canDelete: boolean;
+  readonly canAddDrop: boolean;
+}
+
+export interface WorkingSetDescription extends SessionSetDescriptionBase {
+  readonly kind: 'working';
+  readonly setNumber: number;
+  readonly parentSetNumber: null;
+  readonly dropNumber: null;
+}
+
+export interface DropSetDescription extends SessionSetDescriptionBase {
+  readonly kind: 'drop';
+  readonly setNumber: null;
+  readonly parentSetNumber: number | null;
+  readonly dropNumber: number;
+}
+
+export type SessionSetDescription = WorkingSetDescription | DropSetDescription;
+
+export type PerformanceSet = Pick<SessionSet, 'weight' | 'reps'>;
+
+function isFilledSet(set: PerformanceSet): boolean {
+  return set.weight !== null || set.reps !== null;
+}
+
+export function describeSessionSets(
+  sets: readonly SessionSet[],
+): SessionSetDescription[] {
+  const workingNumbers = new Map<string, number>();
+  const dropCounts = new Map<string, number>();
+  let workingCount = 0;
+
+  return sets.map((set, index): SessionSetDescription => {
+    const filled = isFilledSet(set);
+    if (set.parentSetId === null) {
+      workingCount += 1;
+      workingNumbers.set(set.id, workingCount);
+      const isTrailingPlaceholder = index === sets.length - 1 && !filled;
+      return {
+        set,
+        kind: 'working',
+        setNumber: workingCount,
+        parentSetNumber: null,
+        dropNumber: null,
+        isTrailingPlaceholder,
+        filled,
+        canDelete: !isTrailingPlaceholder,
+        canAddDrop: filled,
+      };
+    }
+
+    const parentSetId = set.parentSetId;
+    const parentSetNumber = workingNumbers.get(parentSetId) ?? null;
+    const dropNumber = (dropCounts.get(parentSetId) ?? 0) + 1;
+    dropCounts.set(parentSetId, dropNumber);
+    return {
+      set,
+      kind: 'drop',
+      setNumber: null,
+      parentSetNumber,
+      dropNumber,
+      isTrailingPlaceholder: false,
+      filled,
+      canDelete: true,
+      canAddDrop: false,
+    };
+  });
+}
+
+export function countLoggedWorkingSets(sets: readonly SessionSet[]): number {
+  let count = 0;
+  for (const set of sets) {
+    if (set.parentSetId === null && isFilledSet(set)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function formatPerformanceSet(set: PerformanceSet): string {
+  if (set.weight === null && set.reps === null) {
+    return '—';
+  }
+  const load = set.weight === null ? 'BW' : String(set.weight);
+  const reps = set.reps === null ? '—' : String(set.reps);
+  return `${load}×${reps}`;
+}
+
+export function formatLastPerformance(
+  sets: readonly PerformanceSet[] | null | undefined,
+): string | null {
+  if (!sets || sets.length === 0) {
+    return null;
+  }
+  return sets.map(formatPerformanceSet).join(', ');
+}

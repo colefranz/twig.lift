@@ -177,7 +177,10 @@ export function createGymService(storage: Storage): GymService {
   ): Promise<WorkoutSession> {
     const active = await readActiveSession(sessions);
     if (!active) {
-      throw new GymNotFoundError('No active workout session.');
+      throw new GymNotFoundError(
+        'No active workout session.',
+        'active-session',
+      );
     }
     const nextSession = transform(active);
     assertSessionInvariants(nextSession, exerciseIds);
@@ -268,7 +271,10 @@ export function createGymService(storage: Storage): GymService {
           .write(async (writer) => {
             const existing = await writer.workoutTemplates.get(id);
             if (!existing || existing.deletedAt !== null) {
-              throw new GymNotFoundError('Workout template not found.');
+              throw new GymNotFoundError(
+                'Workout template not found.',
+                'template',
+              );
             }
             const candidate = workoutTemplateSchema.parse({
               ...existing,
@@ -288,7 +294,10 @@ export function createGymService(storage: Storage): GymService {
           .write(async (writer) => {
             const source = await writer.workoutTemplates.get(id);
             if (!source || source.deletedAt !== null) {
-              throw new GymNotFoundError('Workout template not found.');
+              throw new GymNotFoundError(
+                'Workout template not found.',
+                'template',
+              );
             }
             const timestamp = clock.nextTimestamp();
             const candidate = workoutTemplateSchema.parse({
@@ -309,7 +318,10 @@ export function createGymService(storage: Storage): GymService {
         storage.gym.workoutTemplates.write(async (writer) => {
           const existing = await writer.get(id);
           if (!existing || existing.deletedAt !== null) {
-            throw new GymNotFoundError('Workout template not found.');
+            throw new GymNotFoundError(
+              'Workout template not found.',
+              'template',
+            );
           }
           const timestamp = clock.nextTimestamp();
           const tombstone = workoutTemplateSchema.parse({
@@ -339,7 +351,10 @@ export function createGymService(storage: Storage): GymService {
           }
           const template = await writer.workoutTemplates.get(templateId);
           if (!template || template.deletedAt !== null) {
-            throw new GymNotFoundError('Workout template not found.');
+            throw new GymNotFoundError(
+              'Workout template not found.',
+              'template',
+            );
           }
           const exercises = await writer.exercises.list();
           const exerciseIds = new Set(exercises.map((exercise) => exercise.id));
@@ -388,7 +403,7 @@ export function createGymService(storage: Storage): GymService {
           .write(async (writer) => {
             const exercises = await writer.exercises.list();
             if (!exercises.some((exercise) => exercise.id === exerciseId)) {
-              throw new GymNotFoundError('Exercise not found.');
+              throw new GymNotFoundError('Exercise not found.', 'exercise');
             }
             const exerciseIds = new Set(
               exercises.map((exercise) => exercise.id),

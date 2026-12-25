@@ -17,10 +17,24 @@ export class ActiveSessionExistsError extends GymError {
   }
 }
 
+export type GymNotFoundSubject =
+  | 'active-session'
+  | 'set'
+  | 'session-exercise'
+  | 'exercise'
+  | 'template'
+  | 'unknown';
+
 export class GymNotFoundError extends GymError {
-  constructor(message = 'Workout data was not found.') {
+  readonly subject: GymNotFoundSubject;
+
+  constructor(
+    message = 'Workout data was not found.',
+    subject: GymNotFoundSubject = 'unknown',
+  ) {
     super(message, 'gym-not-found');
     this.name = 'GymNotFoundError';
+    this.subject = subject;
   }
 }
 

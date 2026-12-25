@@ -165,7 +165,7 @@ test('shows the resume banner, ordered templates, and resolves start conflicts',
   await dialog.getByRole('button', { name: 'Resume' }).click();
   await expect(page).toHaveURL(/\/active\/?$/);
   await expect(
-    page.getByRole('heading', { name: 'Active workout', level: 1 }),
+    page.getByRole('heading', { name: 'Active Push Session', level: 1 }),
   ).toBeVisible();
 
   await page.goto('./home/');
@@ -198,7 +198,7 @@ test('starts a template directly when no session is active', async ({
     .click();
   await expect(page).toHaveURL(/\/active\/?$/);
   await expect(
-    page.getByRole('heading', { name: 'Active workout', level: 1 }),
+    page.getByRole('heading', { name: 'Pull Day', level: 1 }),
   ).toBeVisible();
 
   await page.goto('./home/');
