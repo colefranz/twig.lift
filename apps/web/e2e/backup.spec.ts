@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { BUILT_IN_EXERCISES } from '../src/core/gym/seed';
-import { openAsUser } from './support';
+import { openAsUser, readStoredAccounts } from './support';
 
 const SEEDED_EXERCISE_COUNT = BUILT_IN_EXERCISES.length;
 const IMPORTED_EXERCISE_ID = '11111111-1111-4111-8111-111111111111';
@@ -89,12 +89,15 @@ test('exports a backup and restores it after local changes', async ({
   page,
 }) => {
   await openAsUser(page);
+  const initialAccounts = await readStoredAccounts(page);
+  expect(initialAccounts).toHaveLength(1);
   const initial = await exportSnapshot(page);
   expect(initial.version).toBe(1);
   expect(initial.exportedAt).toEqual(expect.any(String));
   expect(initial.exercises).toHaveLength(SEEDED_EXERCISE_COUNT);
   expect(initial.workoutTemplates).toEqual([]);
   expect(initial.workoutSessions).toEqual([]);
+  expect(initial).not.toHaveProperty('accounts');
 
   await page.goto('./account/');
   const dialog = page.getByRole('dialog');
@@ -127,10 +130,13 @@ test('exports a backup and restores it after local changes', async ({
   expect(restored.workoutTemplates).toEqual(importedSnapshot.workoutTemplates);
   expect(restored.workoutSessions).toEqual(importedSnapshot.workoutSessions);
 
+  expect(await readStoredAccounts(page)).toEqual(initialAccounts);
+
   await page.reload();
   await expect(
     page.getByRole('button', { name: 'Export backup' }),
   ).toBeVisible();
+  expect(await readStoredAccounts(page)).toEqual(initialAccounts);
   const afterReload = await exportSnapshot(page);
   expect(afterReload.exercises).toEqual(importedSnapshot.exercises);
   expect(afterReload.workoutTemplates).toEqual(

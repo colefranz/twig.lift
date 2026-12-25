@@ -74,6 +74,7 @@ describe('storageSnapshotSchema', () => {
     const parsed = storageSnapshotSchema.parse({
       ...snapshot,
       ignoredTopLevel: true,
+      accounts: [],
       exercises: [{ ...exercise, ignoredExercise: true }],
       workoutTemplates: [{ ...template, ignoredTemplate: true }],
       workoutSessions: [

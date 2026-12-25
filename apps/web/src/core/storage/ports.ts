@@ -1,4 +1,5 @@
 import type {
+  AccountRecord,
   ExerciseRecord,
   WorkoutSession,
   WorkoutSessionStatus,
@@ -9,6 +10,22 @@ export interface StorageClock {
   now(): Date;
   nextTimestamp(): string;
   createId(): string;
+}
+
+export interface AccountsReader {
+  get(id: string): Promise<AccountRecord | null>;
+  getByNameKey(nameKey: string): Promise<AccountRecord | null>;
+  list(): Promise<AccountRecord[]>;
+}
+
+export interface AccountsWriter extends AccountsReader {
+  put(account: AccountRecord): Promise<void>;
+  delete(id: string): Promise<void>;
+}
+
+export interface AccountsStore {
+  read<R>(work: (reader: AccountsReader) => Promise<R>): Promise<R>;
+  write<R>(work: (writer: AccountsWriter) => Promise<R>): Promise<R>;
 }
 
 export interface ExercisesReader {
@@ -107,6 +124,7 @@ export type StorageWriteListener = (event: StorageWriteEvent) => void;
 
 export interface Storage {
   readonly clock: StorageClock;
+  readonly account: AccountsStore;
   readonly gym: GymStore;
   readonly snapshot: SnapshotStore;
   onWrite(listener: StorageWriteListener): () => void;

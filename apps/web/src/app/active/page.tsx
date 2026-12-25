@@ -4,10 +4,22 @@ import { Button, Container, Stack, Typography } from '@mui/material';
 import Link from 'next/link';
 import { AppLoadingOverlay } from '../../components/AppLoadingOverlay';
 import { ScreenToolbar } from '../../components/ScreenToolbar';
+import { StorageErrorState } from '../../components/StorageErrorState';
 import { useRequireUser } from '../../hooks/useRequireUser';
 
 export default function ActivePage() {
-  const { user, isLoading } = useRequireUser();
+  const { user, isLoading, isError, errorMessage, retry } = useRequireUser();
+
+  if (isError) {
+    return (
+      <StorageErrorState
+        message={
+          errorMessage ?? 'Local storage is not available in this browser.'
+        }
+        onRetry={retry}
+      />
+    );
+  }
 
   if (isLoading || typeof user !== 'string') {
     return <AppLoadingOverlay />;

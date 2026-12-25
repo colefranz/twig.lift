@@ -9,6 +9,7 @@ import {
 } from './database';
 import { createIndexedDbStorage, createStorageFromDatabase } from './storage';
 import { V1_GYM_FIXTURE } from './v1-fixture';
+import { V2_ACCOUNT_FIXTURE } from './v2-fixture';
 
 const cleanups: Array<() => Promise<void>> = [];
 
@@ -141,6 +142,23 @@ describe('indexed-db storage', () => {
     ).toEqual([]);
   });
 
+  it('round-trips account records and indexes through the account store', async () => {
+    const storage = trackStorage();
+    await storage.account.write((writer) => writer.put(V2_ACCOUNT_FIXTURE));
+
+    const result = await storage.account.read(async (reader) => ({
+      accounts: await reader.list(),
+      byId: await reader.get(V2_ACCOUNT_FIXTURE.id),
+      byNameKey: await reader.getByNameKey(V2_ACCOUNT_FIXTURE.nameKey),
+      missing: await reader.get('missing'),
+    }));
+
+    expect(result.accounts).toEqual([V2_ACCOUNT_FIXTURE]);
+    expect(result.byId).toEqual(V2_ACCOUNT_FIXTURE);
+    expect(result.byNameKey).toEqual(V2_ACCOUNT_FIXTURE);
+    expect(result.missing).toBeNull();
+  });
+
   it('scopes writes to their store for accurate onWrite events', async () => {
     const storage = trackStorage();
     const events = collectWrites(storage);
@@ -152,11 +170,13 @@ describe('indexed-db storage', () => {
     await storage.gym.workoutSessions.write((writer) =>
       writer.put(activeSession),
     );
+    await storage.account.write((writer) => writer.put(V2_ACCOUNT_FIXTURE));
 
     expect(events).toEqual([
       { stores: ['exercises'], origin: 'local' },
       { stores: ['workoutTemplates'], origin: 'local' },
       { stores: ['workoutSessions'], origin: 'local' },
+      { stores: ['accounts'], origin: 'local' },
     ]);
     expect(
       await storage.gym.exercises.read((reader) =>
@@ -350,6 +370,29 @@ describe('indexed-db storage', () => {
       activeSession: null,
       completedSession,
     });
+  });
+
+  it('excludes accounts from snapshots and preserves them across replacement', async () => {
+    const storage = trackStorage();
+    await storage.account.write((writer) => writer.put(V2_ACCOUNT_FIXTURE));
+    const events = collectWrites(storage);
+
+    expect(await storage.snapshot.readAll()).toEqual(EMPTY_CONTENTS);
+    await storage.snapshot.replaceAll({
+      exercises: [builtInExercise],
+      workoutTemplates: [deletedTemplate],
+      workoutSessions: [completedSession],
+    });
+
+    expect(await storage.snapshot.readAll()).toEqual({
+      exercises: [builtInExercise],
+      workoutTemplates: [deletedTemplate],
+      workoutSessions: [completedSession],
+    });
+    expect(
+      await storage.account.read((reader) => reader.get(V2_ACCOUNT_FIXTURE.id)),
+    ).toEqual(V2_ACCOUNT_FIXTURE);
+    expect(events).toEqual([ALL_STORES_EVENT]);
   });
 
   it('notifies snapshot replacements with local default and remote origins', async () => {

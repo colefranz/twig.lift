@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -10,38 +11,72 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { AppLoadingOverlay } from '../../components/AppLoadingOverlay';
 import { BackupRestorePanel } from '../../components/BackupRestorePanel';
+import { StorageErrorState } from '../../components/StorageErrorState';
 import { InstallGuidance } from '../../components/onboarding/InstallGuidance';
 import { useRequireUser } from '../../hooks/useRequireUser';
 import { useSignOut } from '../../hooks/useSignOut';
-import { setStoredUser } from '../../lib/auth';
+import { activateAccount, useActiveAccount } from '../../lib/auth';
 import { useIsStandalone } from '../../lib/pwa/standalone';
+import { useStorageState } from '../../lib/storage/storage-context';
 
 export default function AccountPage() {
-  const { user, isLoading } = useRequireUser();
+  const { user, isLoading, isError, errorMessage, retry } = useRequireUser();
+  const activeAccount = useActiveAccount();
+  const storageState = useStorageState();
+  const accounts =
+    storageState.status === 'ready' ? storageState.runtime.account : null;
   const signOut = useSignOut();
   const isStandalone = useIsStandalone();
   const [nameDraft, setNameDraft] = useState<string | null>(null);
 
-  if (isLoading || typeof user !== 'string') {
+  const renameMutation = useMutation({
+    mutationFn: async (name: string) => {
+      if (!accounts) {
+        throw new Error('Local storage is not available in this browser.');
+      }
+      if (!activeAccount) {
+        throw new Error('Account is not available.');
+      }
+      return accounts.rename(activeAccount.id, { name });
+    },
+    onSuccess: (updated) => {
+      activateAccount(updated);
+      setNameDraft(null);
+    },
+  });
+
+  if (isError) {
+    return (
+      <StorageErrorState
+        message={
+          errorMessage ?? 'Local storage is not available in this browser.'
+        }
+        onRetry={retry}
+      />
+    );
+  }
+
+  if (isLoading || typeof user !== 'string' || !activeAccount) {
     return <AppLoadingOverlay />;
   }
 
-  const name = nameDraft ?? user;
-  const isDirty = name.trim() !== user;
+  const name = nameDraft ?? activeAccount.name;
+  const isDirty = name.trim() !== activeAccount.name;
+  const isRenaming = renameMutation.isPending;
 
   const handleRename = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const trimmed = name.trim();
-    if (!trimmed || !isDirty) {
+    if (!trimmed || !isDirty || isRenaming) {
       return;
     }
 
-    setStoredUser(trimmed);
-    setNameDraft(null);
+    renameMutation.mutate(trimmed);
   };
 
   return (
@@ -64,15 +99,24 @@ export default function AccountPage() {
                 fullWidth
                 label="Name"
                 value={name}
+                disabled={isRenaming}
                 slotProps={{ htmlInput: { maxLength: 60 } }}
-                onChange={(event) => setNameDraft(event.target.value)}
+                onChange={(event) => {
+                  setNameDraft(event.target.value);
+                  if (renameMutation.error) {
+                    renameMutation.reset();
+                  }
+                }}
               />
+              {renameMutation.error && (
+                <Alert severity="error">{renameMutation.error.message}</Alert>
+              )}
               <Stack direction="row" sx={{ justifyContent: 'flex-end' }}>
                 <Button
                   type="submit"
                   variant="contained"
                   size="small"
-                  disabled={!name.trim() || !isDirty}
+                  disabled={!name.trim() || !isDirty || isRenaming}
                 >
                   Save name
                 </Button>

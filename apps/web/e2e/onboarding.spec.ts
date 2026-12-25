@@ -4,7 +4,7 @@ import {
   ONBOARDING_DONE_KEY,
   ONBOARDING_SESSION_KEY,
 } from '../src/core/identity/identity';
-import { seedUser } from './support';
+import { readStoredAccounts, seedUser } from './support';
 
 test('completes onboarding from the landing CTA and opens the app', async ({
   page,
@@ -69,6 +69,21 @@ test('completes onboarding from the landing CTA and opens the app', async ({
   expect(stored.account).toBe('Sam');
   expect(stored.done).not.toBeNull();
   expect(stored.session).toBeNull();
+
+  const accounts = await readStoredAccounts(page);
+  expect(accounts).toHaveLength(1);
+  expect(accounts[0]).toMatchObject({
+    name: 'Sam',
+    nameKey: 'sam',
+    deletedAt: null,
+  });
+  const accountId = accounts[0]!.id;
+
+  await page.reload();
+  await expect(page).toHaveURL(/\/home\/?$/);
+  const afterReload = await readStoredAccounts(page);
+  expect(afterReload).toHaveLength(1);
+  expect(afterReload[0]!.id).toBe(accountId);
 });
 
 test('resumes the account step after a reload', async ({ page }) => {

@@ -1,4 +1,5 @@
 import {
+  accountRecordSchema,
   exerciseRecordSchema,
   workoutSessionSchema,
   workoutTemplateSchema,
@@ -12,12 +13,14 @@ import {
 } from '@branz/local-first/storage';
 
 export const DATABASE_NAME = 'twig-lift-db';
-export const DATABASE_VERSION = 1;
+export const DATABASE_VERSION = 2;
 
+export const ACCOUNTS_STORE = 'accounts';
 export const EXERCISES_STORE = 'exercises';
 export const WORKOUT_TEMPLATES_STORE = 'workoutTemplates';
 export const WORKOUT_SESSIONS_STORE = 'workoutSessions';
 
+export const ACCOUNTS_BY_NAME_KEY_INDEX = 'byNameKey';
 export const EXERCISES_BY_NAME_KEY_INDEX = 'byNameKey';
 export const WORKOUT_SESSIONS_BY_STATUS_INDEX = 'byStatus';
 export const WORKOUT_SESSIONS_BY_STARTED_INDEX = 'byStarted';
@@ -41,6 +44,18 @@ export function defineAppDatabase(databaseName = DATABASE_NAME) {
     name: databaseName,
     version: DATABASE_VERSION,
     stores: {
+      accounts: {
+        keyPath: 'id',
+        indexes: [
+          {
+            name: ACCOUNTS_BY_NAME_KEY_INDEX,
+            keyPath: 'nameKey',
+            unique: true,
+          },
+        ],
+        parse: (value) => accountRecordSchema.parse(value),
+        validate: (value) => accountRecordSchema.parse(value),
+      },
       exercises: {
         keyPath: 'id',
         indexes: [

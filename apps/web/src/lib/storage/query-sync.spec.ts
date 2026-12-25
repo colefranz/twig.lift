@@ -8,6 +8,7 @@ import type { Storage } from '../../core/storage';
 import { createAppDatabase } from '../../core/storage/indexed-db/database';
 import { createStorageFromDatabase } from '../../core/storage/indexed-db/storage';
 import { V1_GYM_FIXTURE } from '../../core/storage/indexed-db/v1-fixture';
+import { V2_ACCOUNT_FIXTURE } from '../../core/storage/indexed-db/v2-fixture';
 import { gymKeys } from './query-keys';
 import {
   invalidatesGymOnSnapshotApplied,
@@ -98,6 +99,7 @@ describe('queryKeysForStores', () => {
       gymKeys.completedSessions,
       gymKeys.lastPerformance,
     ]);
+    expect(queryKeysForStores(['accounts'])).toEqual([]);
   });
 });
 
@@ -173,6 +175,16 @@ describe('invalidatesGymOnWrite', () => {
     ]) {
       expect(invalidate).toHaveBeenCalledWith({ queryKey });
     }
+  });
+
+  it('ignores account writes', async () => {
+    const storage = trackStorage();
+    const { queryClient, invalidate } = trackQueryClient();
+    invalidatesGymOnWrite(storage, queryClient);
+
+    await storage.account.write((writer) => writer.put(V2_ACCOUNT_FIXTURE));
+
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
   it('stops invalidating after unsubscribe', async () => {

@@ -13,6 +13,7 @@ import {
   createRuntime,
   ensureStorageReady,
   getBrowserStorage,
+  prepareRuntime,
 } from './runtime';
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -61,6 +62,7 @@ describe('storage runtime', () => {
 
     expect(second).toBe(first);
     expect(second.storage).toBe(first.storage);
+    expect(second.account).toBe(first.account);
     expect(second.gym).toBe(first.gym);
     expect(second.snapshot).toBe(first.snapshot);
   });
@@ -79,6 +81,7 @@ describe('storage runtime', () => {
     };
 
     await storage.gym.exercises.write((writer) => writer.put(exercise));
+    const account = await runtime.account.create({ name: 'Runtime User' });
     const exported = await runtime.snapshot.exportLocal();
 
     expect(runtime.storage).toBe(storage);
@@ -88,6 +91,7 @@ describe('storage runtime', () => {
       ),
     ).toEqual(exercise);
     expect(await runtime.gym.listExercises()).toEqual([exercise]);
+    expect(await runtime.account.findByName('runtime user')).toEqual(account);
     expect(exported.version).toBe(STORAGE_SNAPSHOT_VERSION);
     expect(exported.exercises).toEqual([exercise]);
     expect(exported.workoutTemplates).toEqual([]);
@@ -109,6 +113,48 @@ describe('storage runtime', () => {
     expect(await runtime.gym.listExercises()).toHaveLength(
       BUILT_IN_EXERCISES.length,
     );
+  });
+
+  it('bootstraps identity only after storage is ready and the catalog is seeded', async () => {
+    const storage = trackStorage();
+    const runtime = createRuntime(() => storage);
+    let exerciseCountAtBootstrap = -1;
+    let bootstrappedAccountName: string | null = null;
+
+    await prepareRuntime(runtime, async (accounts) => {
+      exerciseCountAtBootstrap = (
+        await storage.gym.exercises.read((reader) => reader.list())
+      ).length;
+      const account = await accounts.create({ name: 'Early User' });
+      bootstrappedAccountName = account.name;
+    });
+
+    expect(exerciseCountAtBootstrap).toBe(BUILT_IN_EXERCISES.length);
+    expect(bootstrappedAccountName).toBe('Early User');
+    expect(await runtime.account.findByName('early user')).toMatchObject({
+      name: 'Early User',
+    });
+  });
+
+  it('does not bootstrap identity when storage is unavailable and propagates bootstrap failures', async () => {
+    const storage = trackStorage();
+    const runtime = createRuntime(() => storage);
+    const startIdentity = vi.fn(async () => undefined);
+    vi.spyOn(storage.gym, 'read').mockRejectedValueOnce(
+      new Error('IndexedDB open failed'),
+    );
+
+    await expect(prepareRuntime(runtime, startIdentity)).rejects.toBeInstanceOf(
+      StorageUnavailableError,
+    );
+    expect(startIdentity).not.toHaveBeenCalled();
+
+    const failure = new Error('identity failed');
+    await expect(
+      prepareRuntime(runtime, async () => {
+        throw failure;
+      }),
+    ).rejects.toBe(failure);
   });
 
   it('wraps storage probe read failures in StorageUnavailableError', async () => {

@@ -1,3 +1,4 @@
+import { createAccountService, type AccountService } from '../../core/account';
 import {
   createGymService,
   seedExerciseCatalog,
@@ -12,6 +13,7 @@ import { createIndexedDbStorage } from '../../core/storage/indexed-db/storage';
 
 export interface StorageRuntime {
   readonly storage: Storage;
+  readonly account: AccountService;
   readonly gym: GymService;
   readonly snapshot: SnapshotService;
 }
@@ -36,6 +38,7 @@ export function createRuntime(
   const storage = factory();
   return {
     storage,
+    account: createAccountService(storage),
     gym: createGymService(storage),
     snapshot: createSnapshotService(storage),
   };
@@ -51,6 +54,14 @@ export async function ensureStorageReady(
   } catch {
     throw new StorageUnavailableError();
   }
+}
+
+export async function prepareRuntime(
+  runtime: StorageRuntime,
+  startIdentity: (accounts: AccountService) => Promise<void>,
+): Promise<void> {
+  await ensureStorageReady(runtime);
+  await startIdentity(runtime.account);
 }
 
 let browserRuntime: StorageRuntime | null = null;

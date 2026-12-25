@@ -3,26 +3,32 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
   type ReactNode,
 } from 'react';
+import { browserActiveAccount } from '../active-account';
 import {
   invalidatesGymOnSnapshotApplied,
   invalidatesGymOnWrite,
 } from './query-sync';
 import {
   StorageUnavailableError,
-  ensureStorageReady,
   getBrowserStorage,
+  prepareRuntime,
   type StorageRuntime,
 } from './runtime';
 
 export type StorageState =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly runtime: StorageRuntime }
-  | { readonly status: 'error'; readonly message: string };
+  | {
+      readonly status: 'error';
+      readonly message: string;
+      readonly retry: () => void;
+    };
 
 const StorageContext = createContext<StorageState | null>(null);
 
@@ -35,7 +41,13 @@ function storageErrorMessage(error: unknown): string {
 
 export function StorageProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<StorageState>({ status: 'loading' });
+
+  const retry = useCallback(() => {
+    setState({ status: 'loading' });
+    setAttempt((current) => current + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,7 +57,12 @@ export function StorageProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         const runtime = getBrowserStorage();
-        await ensureStorageReady(runtime);
+        await prepareRuntime(runtime, async (accounts) => {
+          if (cancelled) {
+            return;
+          }
+          await browserActiveAccount.start(accounts);
+        });
         if (cancelled) {
           return;
         }
@@ -59,7 +76,12 @@ export function StorageProvider({ children }: { children: ReactNode }) {
         if (cancelled) {
           return;
         }
-        setState({ status: 'error', message: storageErrorMessage(error) });
+        browserActiveAccount.fail();
+        setState({
+          status: 'error',
+          message: storageErrorMessage(error),
+          retry,
+        });
       }
     })();
 
@@ -67,8 +89,9 @@ export function StorageProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       unsubscribeWrites?.();
       unsubscribeApplied?.();
+      browserActiveAccount.dispose();
     };
-  }, [queryClient]);
+  }, [attempt, queryClient, retry]);
 
   return (
     <StorageContext.Provider value={state}>{children}</StorageContext.Provider>

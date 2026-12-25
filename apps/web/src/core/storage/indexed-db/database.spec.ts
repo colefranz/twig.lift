@@ -1,12 +1,16 @@
 import 'fake-indexeddb/auto';
 import {
+  accountRecordSchema,
   exerciseRecordSchema,
+  normalizeAccountName,
   normalizeExerciseName,
   workoutSessionSchema,
   workoutTemplateSchema,
 } from '@branz/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  ACCOUNTS_BY_NAME_KEY_INDEX,
+  ACCOUNTS_STORE,
   DATABASE_NAME,
   DATABASE_VERSION,
   EXERCISES_BY_NAME_KEY_INDEX,
@@ -20,6 +24,7 @@ import {
   type AppDatabaseOptions,
 } from './database';
 import { V1_GYM_FIXTURE, V1_SCHEMA_FIXTURE } from './v1-fixture';
+import { V2_ACCOUNT_FIXTURE, V2_SCHEMA_FIXTURE } from './v2-fixture';
 
 const databaseNames = new Set<string>();
 const openDatabases: Array<ReturnType<typeof createAppDatabase>> = [];
@@ -93,25 +98,72 @@ function openDatabaseSchema(name: string): Promise<{
   });
 }
 
+async function seedV1Database(name: string): Promise<void> {
+  const database = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(name, V1_SCHEMA_FIXTURE.version);
+    request.onupgradeneeded = () => {
+      const upgraded = request.result;
+      for (const storeFixture of V1_SCHEMA_FIXTURE.stores) {
+        const store = upgraded.createObjectStore(storeFixture.name, {
+          keyPath: storeFixture.keyPath,
+        });
+        for (const index of storeFixture.indexes) {
+          store.createIndex(index.name, index.keyPath, {
+            unique: index.unique,
+          });
+        }
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(
+      ['exercises', 'workoutTemplates', 'workoutSessions'],
+      'readwrite',
+    );
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    for (const exercise of V1_GYM_FIXTURE.exercises) {
+      transaction.objectStore('exercises').put(exercise);
+    }
+    for (const template of V1_GYM_FIXTURE.workoutTemplates) {
+      transaction.objectStore('workoutTemplates').put(template);
+    }
+    for (const session of V1_GYM_FIXTURE.workoutSessions) {
+      transaction.objectStore('workoutSessions').put(session);
+    }
+  });
+  database.close();
+}
+
 describe('app database physical contract', () => {
-  it('pins the v1 gym schema stores and indexes', async () => {
-    expect(DATABASE_NAME).toBe(V1_SCHEMA_FIXTURE.databaseName);
-    expect(DATABASE_VERSION).toBe(V1_SCHEMA_FIXTURE.version);
+  it('pins the v2 schema stores and indexes', async () => {
+    expect(DATABASE_NAME).toBe(V2_SCHEMA_FIXTURE.databaseName);
+    expect(DATABASE_VERSION).toBe(V2_SCHEMA_FIXTURE.version);
     expect(GYM_STORES).toEqual([
       'exercises',
       'workoutTemplates',
       'workoutSessions',
     ]);
     expect([
+      ACCOUNTS_STORE,
       EXERCISES_STORE,
       WORKOUT_TEMPLATES_STORE,
       WORKOUT_SESSIONS_STORE,
-    ]).toEqual(['exercises', 'workoutTemplates', 'workoutSessions']);
+    ]).toEqual([
+      'accounts',
+      'exercises',
+      'workoutTemplates',
+      'workoutSessions',
+    ]);
     expect([
+      ACCOUNTS_BY_NAME_KEY_INDEX,
       EXERCISES_BY_NAME_KEY_INDEX,
       WORKOUT_SESSIONS_BY_STATUS_INDEX,
       WORKOUT_SESSIONS_BY_STARTED_INDEX,
-    ]).toEqual(['byNameKey', 'byStatus', 'byStarted']);
+    ]).toEqual(['byNameKey', 'byNameKey', 'byStatus', 'byStarted']);
 
     const name = databaseName();
     const database = createTestDatabase({ databaseName: name });
@@ -119,12 +171,45 @@ describe('app database physical contract', () => {
 
     const schema = await openDatabaseSchema(name);
     expect(schema).toEqual({
-      version: V1_SCHEMA_FIXTURE.version,
-      stores: V1_SCHEMA_FIXTURE.stores,
+      version: V2_SCHEMA_FIXTURE.version,
+      stores: V2_SCHEMA_FIXTURE.stores,
     });
   });
 
+  it('upgrades a v1 database to v2 while preserving gym records', async () => {
+    const name = databaseName();
+    await seedV1Database(name);
+    databaseNames.add(name);
+
+    const database = createTestDatabase({ databaseName: name });
+    const restored = await database.read(GYM_STORES, async (stores) => ({
+      exercises: await stores.exercises.getAll(),
+      workoutTemplates: await stores.workoutTemplates.getAll(),
+      workoutSessions: await stores.workoutSessions.getAll(),
+    }));
+
+    expect(restored).toEqual(V1_GYM_FIXTURE);
+    expect(await openDatabaseSchema(name)).toEqual({
+      version: V2_SCHEMA_FIXTURE.version,
+      stores: V2_SCHEMA_FIXTURE.stores,
+    });
+
+    await database.write(['accounts'], (stores) =>
+      stores.accounts.put(V2_ACCOUNT_FIXTURE),
+    );
+    const stored = await database.read(['accounts'], (stores) =>
+      stores.accounts.getByIndex(
+        'byNameKey',
+        normalizeAccountName(V2_ACCOUNT_FIXTURE.name),
+      ),
+    );
+    expect(stored).toEqual(V2_ACCOUNT_FIXTURE);
+  });
+
   it('round-trips fixture records and indexes across gym stores', async () => {
+    expect(accountRecordSchema.parse(V2_ACCOUNT_FIXTURE)).toEqual(
+      V2_ACCOUNT_FIXTURE,
+    );
     for (const exercise of V1_GYM_FIXTURE.exercises) {
       expect(exerciseRecordSchema.parse(exercise)).toEqual(exercise);
     }
@@ -204,6 +289,25 @@ describe('app database physical contract', () => {
     expect(
       await database.read(GYM_STORES, (stores) => stores.exercises.getAll()),
     ).toEqual([original]);
+  });
+
+  it('enforces the unique accounts byNameKey index', async () => {
+    const database = createTestDatabase({ databaseName: databaseName() });
+    await database.write(['accounts'], (stores) =>
+      stores.accounts.put(V2_ACCOUNT_FIXTURE),
+    );
+
+    const duplicate = {
+      ...V2_ACCOUNT_FIXTURE,
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    };
+
+    await expect(
+      database.write(['accounts'], (stores) => stores.accounts.put(duplicate)),
+    ).rejects.toThrow();
+    expect(
+      await database.read(['accounts'], (stores) => stores.accounts.getAll()),
+    ).toEqual([V2_ACCOUNT_FIXTURE]);
   });
 
   it('rejects malformed records through the write codec', async () => {
