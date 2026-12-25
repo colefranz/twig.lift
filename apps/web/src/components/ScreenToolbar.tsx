@@ -5,11 +5,12 @@ import type { ReactNode } from 'react';
 import { APP_HEADER_TOP } from '../lib/app-header';
 
 export interface ScreenToolbarProps {
-  readonly title: string;
+  readonly leading?: ReactNode;
+  readonly title?: string;
   readonly actions?: ReactNode;
 }
 
-export function ScreenToolbar({ title, actions }: ScreenToolbarProps) {
+export function ScreenToolbar({ leading, title, actions }: ScreenToolbarProps) {
   return (
     <Box
       sx={{
@@ -33,9 +34,17 @@ export function ScreenToolbar({ title, actions }: ScreenToolbarProps) {
           gap: 2,
         }}
       >
-        <Typography component="h1" variant="h5" sx={{ fontWeight: 600 }}>
-          {title}
-        </Typography>
+        <Stack
+          direction="row"
+          sx={{ alignItems: 'center', minWidth: 0, gap: 1.5 }}
+        >
+          {leading}
+          {title ? (
+            <Typography component="h1" variant="h5" sx={{ fontWeight: 600 }}>
+              {title}
+            </Typography>
+          ) : null}
+        </Stack>
         {actions ? (
           <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
             {actions}

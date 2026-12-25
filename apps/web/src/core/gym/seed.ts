@@ -13,6 +13,7 @@ export const BUILT_IN_EXERCISES: readonly BuiltInExercise[] = [
   { id: 'incline-dumbbell-press', name: 'Incline Dumbbell Press' },
   { id: 'dumbbell-fly', name: 'Dumbbell Fly' },
   { id: 'cable-crossover', name: 'Cable Crossover' },
+  { id: 'chest-press', name: 'Chest Press' },
   { id: 'push-up', name: 'Push-Up' },
   { id: 'dip', name: 'Dip' },
   { id: 'overhead-press', name: 'Overhead Press' },

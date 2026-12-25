@@ -1,5 +1,4 @@
 import {
-  RECORD_NAME_MAX_LENGTH,
   exerciseRecordSchema,
   normalizeExerciseName,
   workoutSessionSchema,
@@ -22,11 +21,17 @@ import {
   GymValidationError,
 } from './errors';
 import { assertGymInvariants, assertSessionInvariants } from './invariants';
+import { duplicateTemplateName } from './template-draft';
 import * as transitions from './transitions';
 
 export interface CreateTemplateInput {
   readonly name: string;
   readonly exerciseIds: readonly string[];
+}
+
+export interface DuplicateTemplateOptions {
+  readonly name?: string;
+  readonly exerciseIds?: readonly string[];
 }
 
 export interface StartSessionOptions {
@@ -53,7 +58,10 @@ export interface GymService {
     id: string,
     input: CreateTemplateInput,
   ): Promise<WorkoutTemplate>;
-  duplicateTemplate(id: string): Promise<WorkoutTemplate>;
+  duplicateTemplate(
+    id: string,
+    options?: DuplicateTemplateOptions,
+  ): Promise<WorkoutTemplate>;
   softDeleteTemplate(id: string): Promise<WorkoutTemplate>;
 
   getActiveSession(): Promise<WorkoutSession | null>;
@@ -83,14 +91,6 @@ export interface GymService {
 
 type ActiveSessionTransform = (session: WorkoutSession) => WorkoutSession;
 type TemplateWriter = Pick<GymWriter, 'exercises' | 'workoutTemplates'>;
-
-const DUPLICATE_NAME_SUFFIX = ' (Copy)';
-
-function duplicateName(name: string): string {
-  const baseLength = RECORD_NAME_MAX_LENGTH - DUPLICATE_NAME_SUFFIX.length;
-  const base = name.slice(0, baseLength).trimEnd();
-  return `${base}${DUPLICATE_NAME_SUFFIX}`;
-}
 
 async function withGymValidation<T>(work: () => Promise<T>): Promise<T> {
   try {
@@ -281,7 +281,7 @@ export function createGymService(storage: Storage): GymService {
       );
     },
 
-    async duplicateTemplate(id) {
+    async duplicateTemplate(id, options = {}) {
       return withGymValidation(() =>
         storage.gym
           .scope(['exercises', 'workoutTemplates'])
@@ -293,8 +293,8 @@ export function createGymService(storage: Storage): GymService {
             const timestamp = clock.nextTimestamp();
             const candidate = workoutTemplateSchema.parse({
               id: clock.createId(),
-              name: duplicateName(source.name),
-              exerciseIds: [...source.exerciseIds],
+              name: options.name ?? duplicateTemplateName(source.name),
+              exerciseIds: [...(options.exerciseIds ?? source.exerciseIds)],
               createdAt: timestamp,
               updatedAt: timestamp,
               deletedAt: null,

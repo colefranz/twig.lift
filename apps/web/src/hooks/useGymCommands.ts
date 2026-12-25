@@ -1,12 +1,37 @@
 'use client';
 
-import type { WorkoutSession, WorkoutTemplate } from '@branz/contracts';
+import type {
+  ExerciseRecord,
+  WorkoutSession,
+  WorkoutTemplate,
+} from '@branz/contracts';
 import { useMutation, type UseMutationResult } from '@tanstack/react-query';
+import type {
+  CreateTemplateInput,
+  DuplicateTemplateOptions,
+} from '../core/gym';
 import { useGymService } from './useGymQueries';
 
 export interface StartSessionVariables {
   readonly templateId: string;
   readonly replaceActive?: boolean;
+}
+
+export interface UpdateTemplateVariables {
+  readonly id: string;
+  readonly input: CreateTemplateInput;
+}
+
+export interface DuplicateTemplateVariables {
+  readonly id: string;
+  readonly options?: DuplicateTemplateOptions;
+}
+
+function requireService<T>(service: T | null): T {
+  if (!service) {
+    throw new Error('Workout storage is not ready.');
+  }
+  return service;
 }
 
 export function useStartSession(): UseMutationResult<
@@ -17,10 +42,9 @@ export function useStartSession(): UseMutationResult<
   const service = useGymService();
   return useMutation({
     mutationFn: async ({ templateId, replaceActive }) => {
-      if (!service) {
-        throw new Error('Workout storage is not ready.');
-      }
-      return service.startSession(templateId, { replaceActive });
+      return requireService(service).startSession(templateId, {
+        replaceActive,
+      });
     },
   });
 }
@@ -33,10 +57,59 @@ export function useSoftDeleteTemplate(): UseMutationResult<
   const service = useGymService();
   return useMutation({
     mutationFn: async (id) => {
-      if (!service) {
-        throw new Error('Workout storage is not ready.');
-      }
-      return service.softDeleteTemplate(id);
+      return requireService(service).softDeleteTemplate(id);
+    },
+  });
+}
+
+export function useCreateTemplate(): UseMutationResult<
+  WorkoutTemplate,
+  Error,
+  CreateTemplateInput
+> {
+  const service = useGymService();
+  return useMutation({
+    mutationFn: async (input) => {
+      return requireService(service).createTemplate(input);
+    },
+  });
+}
+
+export function useUpdateTemplate(): UseMutationResult<
+  WorkoutTemplate,
+  Error,
+  UpdateTemplateVariables
+> {
+  const service = useGymService();
+  return useMutation({
+    mutationFn: async ({ id, input }) => {
+      return requireService(service).updateTemplate(id, input);
+    },
+  });
+}
+
+export function useDuplicateTemplate(): UseMutationResult<
+  WorkoutTemplate,
+  Error,
+  DuplicateTemplateVariables
+> {
+  const service = useGymService();
+  return useMutation({
+    mutationFn: async ({ id, options }) => {
+      return requireService(service).duplicateTemplate(id, options);
+    },
+  });
+}
+
+export function useFindOrCreateExercise(): UseMutationResult<
+  ExerciseRecord,
+  Error,
+  string
+> {
+  const service = useGymService();
+  return useMutation({
+    mutationFn: async (name) => {
+      return requireService(service).findOrCreateExercise(name);
     },
   });
 }

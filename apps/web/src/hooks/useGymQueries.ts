@@ -40,6 +40,18 @@ export function useWorkoutTemplates(): UseQueryResult<WorkoutTemplate[]> {
   });
 }
 
+export function useWorkoutTemplate(
+  id: string | null | undefined,
+): UseQueryResult<WorkoutTemplate | null> {
+  const service = useGymService();
+  const templateId = id ?? '';
+  return useQuery({
+    queryKey: gymKeys.workoutTemplate(templateId),
+    queryFn: () => requireGymService(service).getTemplate(templateId),
+    enabled: service !== null && templateId.length > 0,
+  });
+}
+
 export function useActiveSession(): UseQueryResult<WorkoutSession | null> {
   const service = useGymService();
   return useQuery({

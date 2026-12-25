@@ -190,6 +190,59 @@ describe('templates', () => {
     expect(copy.name.length).toBe(RECORD_NAME_MAX_LENGTH);
   });
 
+  it('duplicates with draft overrides without changing the source', async () => {
+    const { storage, gym } = trackService();
+    await addExercise(storage, 'ex-a', 'Exercise A');
+    await addExercise(storage, 'ex-b', 'Exercise B');
+    const source = await gym.createTemplate({
+      name: 'Push Day',
+      exerciseIds: ['ex-a'],
+    });
+
+    const copy = await gym.duplicateTemplate(source.id, {
+      name: '  Custom Copy  ',
+      exerciseIds: ['ex-b'],
+    });
+
+    expect(copy).toMatchObject({
+      name: 'Custom Copy',
+      exerciseIds: ['ex-b'],
+      deletedAt: null,
+    });
+    expect(copy.id).not.toBe(source.id);
+    expect(await gym.getTemplate(source.id)).toEqual(source);
+  });
+
+  it('validates duplicate overrides and requires a live source', async () => {
+    const { storage, gym } = trackService();
+    await addExercise(storage, 'ex-a', 'Exercise A');
+    const source = await gym.createTemplate({
+      name: 'Push Day',
+      exerciseIds: ['ex-a'],
+    });
+
+    await expect(
+      gym.duplicateTemplate(source.id, { name: '   ' }),
+    ).rejects.toBeInstanceOf(GymValidationError);
+    await expect(
+      gym.duplicateTemplate(source.id, { exerciseIds: [] }),
+    ).rejects.toBeInstanceOf(GymValidationError);
+    await expect(
+      gym.duplicateTemplate(source.id, { exerciseIds: ['missing'] }),
+    ).rejects.toBeInstanceOf(GymValidationError);
+    await expect(
+      gym.duplicateTemplate(source.id, { exerciseIds: ['ex-a', 'ex-a'] }),
+    ).rejects.toBeInstanceOf(GymValidationError);
+    await expect(gym.duplicateTemplate('missing')).rejects.toBeInstanceOf(
+      GymNotFoundError,
+    );
+
+    await gym.softDeleteTemplate(source.id);
+    await expect(
+      gym.duplicateTemplate(source.id, { name: 'Deleted Copy' }),
+    ).rejects.toBeInstanceOf(GymNotFoundError);
+  });
+
   it('breaks creation-order ties deterministically by template id', async () => {
     const { storage, gym } = trackService();
     await addExercise(storage, 'ex-a', 'Exercise A');
