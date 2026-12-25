@@ -175,6 +175,32 @@ describe('indexed-db storage', () => {
     ).toEqual(activeSession);
   });
 
+  it('scopes selected multi-store transactions and emits those stores', async () => {
+    const storage = trackStorage();
+    const events = collectWrites(storage);
+
+    await storage.gym
+      .scope(['exercises', 'workoutTemplates'])
+      .write(async (writer) => {
+        await writer.exercises.put(customExercise);
+        await writer.workoutTemplates.put(liveTemplate);
+      });
+
+    expect(events).toEqual([
+      { stores: ['exercises', 'workoutTemplates'], origin: 'local' },
+    ]);
+    const result = await storage.gym
+      .scope(['exercises', 'workoutTemplates'])
+      .read(async (reader) => ({
+        exercise: await reader.exercises.get(customExercise.id),
+        template: await reader.workoutTemplates.get(liveTemplate.id),
+      }));
+    expect(result).toEqual({
+      exercise: customExercise,
+      template: liveTemplate,
+    });
+  });
+
   it('rejects malformed puts without writing or notifying', async () => {
     const storage = trackStorage();
     const events = collectWrites(storage);

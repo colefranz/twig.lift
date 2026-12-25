@@ -61,6 +61,7 @@ describe('storage runtime', () => {
 
     expect(second).toBe(first);
     expect(second.storage).toBe(first.storage);
+    expect(second.gym).toBe(first.gym);
     expect(second.snapshot).toBe(first.snapshot);
   });
 
@@ -86,6 +87,7 @@ describe('storage runtime', () => {
         reader.get(exercise.id),
       ),
     ).toEqual(exercise);
+    expect(await runtime.gym.listExercises()).toEqual([exercise]);
     expect(exported.version).toBe(STORAGE_SNAPSHOT_VERSION);
     expect(exported.exercises).toEqual([exercise]);
     expect(exported.workoutTemplates).toEqual([]);
@@ -104,6 +106,9 @@ describe('storage runtime', () => {
     );
     expect(exercises).toHaveLength(BUILT_IN_EXERCISES.length);
     expect(exercises.every((exercise) => !exercise.isCustom)).toBe(true);
+    expect(await runtime.gym.listExercises()).toHaveLength(
+      BUILT_IN_EXERCISES.length,
+    );
   });
 
   it('wraps storage probe read failures in StorageUnavailableError', async () => {

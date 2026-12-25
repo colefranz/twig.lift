@@ -5,6 +5,7 @@ import {
   gymInvariantViolations,
   normalizeExerciseName,
   sessionExerciseSchema,
+  sessionInvariantViolations,
   sessionSetSchema,
   workoutSessionSchema,
   workoutTemplateSchema,
@@ -563,6 +564,39 @@ describe('gymInvariantViolations', () => {
         `Active session ${SESSION_ID} has completedAt`,
         `Completed session ${SECOND_SESSION_ID} is missing completedAt`,
       ]),
+    );
+  });
+});
+
+describe('sessionInvariantViolations', () => {
+  it('validates a single session against the known exercise ids', () => {
+    const validSession = activeSession();
+
+    expect(sessionInvariantViolations(validSession, new Set(['ex-a']))).toEqual(
+      [],
+    );
+    expect(sessionInvariantViolations(validSession)).toEqual([]);
+    expect(sessionInvariantViolations(validSession, new Set())).toContain(
+      `Session ${SESSION_ID} references unknown exercise: ex-a`,
+    );
+    expect(
+      sessionInvariantViolations(activeSession({ completedAt: TIMESTAMP })),
+    ).toContain(`Active session ${SESSION_ID} has completedAt`);
+    expect(
+      sessionInvariantViolations(
+        activeSession({
+          exercises: [
+            {
+              id: EXERCISE_ENTRY_ID,
+              exerciseId: 'ex-a',
+              sets: [set()],
+            },
+          ],
+        }),
+        new Set(['ex-a']),
+      ),
+    ).toContain(
+      `Active session ${SESSION_ID} exercise ${EXERCISE_ENTRY_ID} must end with an empty working set`,
     );
   });
 });

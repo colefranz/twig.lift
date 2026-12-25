@@ -1,4 +1,8 @@
-import { seedExerciseCatalog } from '../../core/gym';
+import {
+  createGymService,
+  seedExerciseCatalog,
+  type GymService,
+} from '../../core/gym';
 import {
   createSnapshotService,
   type SnapshotService,
@@ -8,6 +12,7 @@ import { createIndexedDbStorage } from '../../core/storage/indexed-db/storage';
 
 export interface StorageRuntime {
   readonly storage: Storage;
+  readonly gym: GymService;
   readonly snapshot: SnapshotService;
 }
 
@@ -31,6 +36,7 @@ export function createRuntime(
   const storage = factory();
   return {
     storage,
+    gym: createGymService(storage),
     snapshot: createSnapshotService(storage),
   };
 }

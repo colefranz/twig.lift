@@ -95,6 +95,104 @@ function duplicateIds<T extends { readonly id: string }>(
   return duplicates;
 }
 
+export function sessionInvariantViolations(
+  session: WorkoutSession,
+  exerciseIds?: ReadonlySet<string>,
+): string[] {
+  const violations: string[] = [];
+
+  if (session.status === 'active') {
+    if (session.completedAt !== null) {
+      violations.push(`Active session ${session.id} has completedAt`);
+    }
+  } else if (session.completedAt === null) {
+    violations.push(`Completed session ${session.id} is missing completedAt`);
+  }
+
+  const sessionExerciseIds = new Set<string>();
+  const sessionExerciseRefs = new Set<string>();
+  const setIds = new Set<string>();
+
+  for (const exercise of session.exercises) {
+    if (sessionExerciseIds.has(exercise.id)) {
+      violations.push(
+        `Session ${session.id} repeats exercise entry: ${exercise.id}`,
+      );
+    }
+    sessionExerciseIds.add(exercise.id);
+
+    if (sessionExerciseRefs.has(exercise.exerciseId)) {
+      violations.push(
+        `Session ${session.id} repeats exercise: ${exercise.exerciseId}`,
+      );
+    }
+    sessionExerciseRefs.add(exercise.exerciseId);
+
+    if (exerciseIds && !exerciseIds.has(exercise.exerciseId)) {
+      violations.push(
+        `Session ${session.id} references unknown exercise: ${exercise.exerciseId}`,
+      );
+    }
+
+    const dropsByParent = new Map<string, SessionSet[]>();
+    let currentWorkingSetId: string | null = null;
+    for (const set of exercise.sets) {
+      if (setIds.has(set.id)) {
+        violations.push(`Session ${session.id} repeats set: ${set.id}`);
+      }
+      setIds.add(set.id);
+
+      if (set.parentSetId === null) {
+        currentWorkingSetId = set.id;
+      } else {
+        if (set.parentSetId !== currentWorkingSetId) {
+          violations.push(
+            `Drop set ${set.id} in session ${session.id} must follow its working set`,
+          );
+        }
+        const siblings = dropsByParent.get(set.parentSetId) ?? [];
+        siblings.push(set);
+        dropsByParent.set(set.parentSetId, siblings);
+      }
+    }
+
+    if (session.status === 'active') {
+      const lastSet = exercise.sets.at(-1);
+      if (
+        !lastSet ||
+        lastSet.parentSetId !== null ||
+        lastSet.weight !== null ||
+        lastSet.reps !== null
+      ) {
+        violations.push(
+          `Active session ${session.id} exercise ${exercise.id} must end with an empty working set`,
+        );
+      }
+    }
+
+    if (session.status === 'completed') {
+      for (const set of exercise.sets) {
+        if (set.parentSetId !== null && isEmptySet(set)) {
+          violations.push(
+            `Completed session ${session.id} has an empty drop set: ${set.id}`,
+          );
+        }
+        if (
+          set.parentSetId === null &&
+          isEmptySet(set) &&
+          (dropsByParent.get(set.id) ?? []).every(isEmptySet)
+        ) {
+          violations.push(
+            `Completed session ${session.id} has an empty working set without drops: ${set.id}`,
+          );
+        }
+      }
+    }
+  }
+
+  return violations;
+}
+
 export function gymInvariantViolations(records: GymRecords): string[] {
   const violations: string[] = [];
   const exerciseIds = new Set<string>();
@@ -142,93 +240,8 @@ export function gymInvariantViolations(records: GymRecords): string[] {
   for (const session of records.workoutSessions) {
     if (session.status === 'active') {
       activeSessions += 1;
-      if (session.completedAt !== null) {
-        violations.push(`Active session ${session.id} has completedAt`);
-      }
-    } else if (session.completedAt === null) {
-      violations.push(`Completed session ${session.id} is missing completedAt`);
     }
-
-    const sessionExerciseIds = new Set<string>();
-    const sessionExerciseRefs = new Set<string>();
-    const setIds = new Set<string>();
-
-    for (const exercise of session.exercises) {
-      if (sessionExerciseIds.has(exercise.id)) {
-        violations.push(
-          `Session ${session.id} repeats exercise entry: ${exercise.id}`,
-        );
-      }
-      sessionExerciseIds.add(exercise.id);
-
-      if (sessionExerciseRefs.has(exercise.exerciseId)) {
-        violations.push(
-          `Session ${session.id} repeats exercise: ${exercise.exerciseId}`,
-        );
-      }
-      sessionExerciseRefs.add(exercise.exerciseId);
-
-      if (!exerciseIds.has(exercise.exerciseId)) {
-        violations.push(
-          `Session ${session.id} references unknown exercise: ${exercise.exerciseId}`,
-        );
-      }
-
-      const dropsByParent = new Map<string, SessionSet[]>();
-      let currentWorkingSetId: string | null = null;
-      for (const set of exercise.sets) {
-        if (setIds.has(set.id)) {
-          violations.push(`Session ${session.id} repeats set: ${set.id}`);
-        }
-        setIds.add(set.id);
-
-        if (set.parentSetId === null) {
-          currentWorkingSetId = set.id;
-        } else {
-          if (set.parentSetId !== currentWorkingSetId) {
-            violations.push(
-              `Drop set ${set.id} in session ${session.id} must follow its working set`,
-            );
-          }
-          const siblings = dropsByParent.get(set.parentSetId) ?? [];
-          siblings.push(set);
-          dropsByParent.set(set.parentSetId, siblings);
-        }
-      }
-
-      if (session.status === 'active') {
-        const lastSet = exercise.sets.at(-1);
-        if (
-          !lastSet ||
-          lastSet.parentSetId !== null ||
-          lastSet.weight !== null ||
-          lastSet.reps !== null
-        ) {
-          violations.push(
-            `Active session ${session.id} exercise ${exercise.id} must end with an empty working set`,
-          );
-        }
-      }
-
-      if (session.status === 'completed') {
-        for (const set of exercise.sets) {
-          if (set.parentSetId !== null && isEmptySet(set)) {
-            violations.push(
-              `Completed session ${session.id} has an empty drop set: ${set.id}`,
-            );
-          }
-          if (
-            set.parentSetId === null &&
-            isEmptySet(set) &&
-            (dropsByParent.get(set.id) ?? []).every(isEmptySet)
-          ) {
-            violations.push(
-              `Completed session ${session.id} has an empty working set without drops: ${set.id}`,
-            );
-          }
-        }
-      }
-    }
+    violations.push(...sessionInvariantViolations(session, exerciseIds));
   }
 
   if (activeSessions > 1) {

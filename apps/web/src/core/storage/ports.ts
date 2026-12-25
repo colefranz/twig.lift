@@ -59,9 +59,14 @@ export interface GymScopedStore<TReader, TWriter> {
   write<R>(work: (writer: TWriter) => Promise<R>): Promise<R>;
 }
 
+export type GymStoreKey = keyof GymReader;
+
 export interface GymStore {
   read<R>(work: (reader: GymReader) => Promise<R>): Promise<R>;
   write<R>(work: (writer: GymWriter) => Promise<R>): Promise<R>;
+  scope<K extends GymStoreKey>(
+    stores: readonly K[],
+  ): GymScopedStore<Pick<GymReader, K>, Pick<GymWriter, K>>;
   readonly exercises: GymScopedStore<ExercisesReader, ExercisesWriter>;
   readonly workoutTemplates: GymScopedStore<
     WorkoutTemplatesReader,

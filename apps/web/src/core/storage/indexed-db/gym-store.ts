@@ -3,7 +3,9 @@ import type {
   ExercisesReader,
   ExercisesWriter,
   GymReader,
+  GymScopedStore,
   GymStore,
+  GymStoreKey,
   GymWriter,
   WorkoutSessionsReader,
   WorkoutSessionsWriter,
@@ -110,6 +112,69 @@ function createGymWriter(stores: GymHandles): GymWriter {
   };
 }
 
+type MutableGymReader = { -readonly [K in keyof GymReader]: GymReader[K] };
+type MutableGymWriter = { -readonly [K in keyof GymWriter]: GymWriter[K] };
+
+function createScopedReader<K extends GymStoreKey>(
+  stores: Partial<GymHandles>,
+  keys: readonly K[],
+): Pick<GymReader, K> {
+  const reader: Partial<MutableGymReader> = {};
+  for (const key of keys) {
+    if (key === 'exercises' && stores.exercises) {
+      reader.exercises = createExercisesReader(stores.exercises);
+    } else if (key === 'workoutTemplates' && stores.workoutTemplates) {
+      reader.workoutTemplates = createWorkoutTemplatesReader(
+        stores.workoutTemplates,
+      );
+    } else if (key === 'workoutSessions' && stores.workoutSessions) {
+      reader.workoutSessions = createWorkoutSessionsReader(
+        stores.workoutSessions,
+      );
+    }
+  }
+  return reader as Pick<GymReader, K>;
+}
+
+function createScopedWriter<K extends GymStoreKey>(
+  stores: Partial<GymHandles>,
+  keys: readonly K[],
+): Pick<GymWriter, K> {
+  const writer: Partial<MutableGymWriter> = {};
+  for (const key of keys) {
+    if (key === 'exercises' && stores.exercises) {
+      writer.exercises = createExercisesWriter(stores.exercises);
+    } else if (key === 'workoutTemplates' && stores.workoutTemplates) {
+      writer.workoutTemplates = createWorkoutTemplatesWriter(
+        stores.workoutTemplates,
+      );
+    } else if (key === 'workoutSessions' && stores.workoutSessions) {
+      writer.workoutSessions = createWorkoutSessionsWriter(
+        stores.workoutSessions,
+      );
+    }
+  }
+  return writer as Pick<GymWriter, K>;
+}
+
+function createGymScope<K extends GymStoreKey>(
+  database: AppDatabase,
+  stores: readonly K[],
+): GymScopedStore<Pick<GymReader, K>, Pick<GymWriter, K>> {
+  return {
+    read(work) {
+      return database.read(stores, (handles) =>
+        work(createScopedReader(handles, stores)),
+      );
+    },
+    write(work) {
+      return database.write(stores, (handles) =>
+        work(createScopedWriter(handles, stores)),
+      );
+    },
+  };
+}
+
 export function createGymStore(database: AppDatabase): GymStore {
   return {
     read(work) {
@@ -121,6 +186,11 @@ export function createGymStore(database: AppDatabase): GymStore {
       return database.write(GYM_STORES, (stores) =>
         work(createGymWriter(stores)),
       );
+    },
+    scope<K extends GymStoreKey>(
+      stores: readonly K[],
+    ): GymScopedStore<Pick<GymReader, K>, Pick<GymWriter, K>> {
+      return createGymScope(database, stores);
     },
     exercises: {
       read: (work) =>

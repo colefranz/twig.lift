@@ -1,0 +1,455 @@
+import {
+  RECORD_NAME_MAX_LENGTH,
+  exerciseRecordSchema,
+  normalizeExerciseName,
+  workoutSessionSchema,
+  workoutTemplateSchema,
+  type ExerciseRecord,
+  type SessionSet,
+  type WorkoutSession,
+  type WorkoutTemplate,
+} from '@branz/contracts';
+import { ZodError } from 'zod';
+import type {
+  GymWriter,
+  Storage,
+  WorkoutSessionsReader,
+  WorkoutSessionsWriter,
+} from '../storage';
+import {
+  ActiveSessionExistsError,
+  GymNotFoundError,
+  GymValidationError,
+} from './errors';
+import { assertGymInvariants, assertSessionInvariants } from './invariants';
+import * as transitions from './transitions';
+
+export interface CreateTemplateInput {
+  readonly name: string;
+  readonly exerciseIds: readonly string[];
+}
+
+export interface StartSessionOptions {
+  readonly replaceActive?: boolean;
+}
+
+export interface ExerciseLastPerformance {
+  readonly sessionId: string;
+  readonly sessionName: string;
+  readonly startedAt: string;
+  readonly completedAt: string | null;
+  readonly sets: readonly SessionSet[];
+}
+
+export interface GymService {
+  listExercises(): Promise<ExerciseRecord[]>;
+  getExercise(id: string): Promise<ExerciseRecord | null>;
+  findOrCreateExercise(name: string): Promise<ExerciseRecord>;
+
+  listTemplates(): Promise<WorkoutTemplate[]>;
+  getTemplate(id: string): Promise<WorkoutTemplate | null>;
+  createTemplate(input: CreateTemplateInput): Promise<WorkoutTemplate>;
+  updateTemplate(
+    id: string,
+    input: CreateTemplateInput,
+  ): Promise<WorkoutTemplate>;
+  duplicateTemplate(id: string): Promise<WorkoutTemplate>;
+  softDeleteTemplate(id: string): Promise<WorkoutTemplate>;
+
+  getActiveSession(): Promise<WorkoutSession | null>;
+  startSession(
+    templateId: string,
+    options?: StartSessionOptions,
+  ): Promise<WorkoutSession>;
+  setSessionSetWeight(
+    setId: string,
+    weight: number | null,
+  ): Promise<WorkoutSession>;
+  setSessionSetReps(
+    setId: string,
+    reps: number | null,
+  ): Promise<WorkoutSession>;
+  addDropSet(parentSetId: string): Promise<WorkoutSession>;
+  removeSessionSet(setId: string): Promise<WorkoutSession>;
+  addSessionExercise(exerciseId: string): Promise<WorkoutSession>;
+  removeSessionExercise(sessionExerciseId: string): Promise<WorkoutSession>;
+  finishSession(): Promise<WorkoutSession>;
+
+  listCompletedSessions(): Promise<WorkoutSession[]>;
+  getLastPerformance(
+    exerciseId: string,
+  ): Promise<ExerciseLastPerformance | null>;
+}
+
+type ActiveSessionTransform = (session: WorkoutSession) => WorkoutSession;
+type TemplateWriter = Pick<GymWriter, 'exercises' | 'workoutTemplates'>;
+
+const DUPLICATE_NAME_SUFFIX = ' (Copy)';
+
+function duplicateName(name: string): string {
+  const baseLength = RECORD_NAME_MAX_LENGTH - DUPLICATE_NAME_SUFFIX.length;
+  const base = name.slice(0, baseLength).trimEnd();
+  return `${base}${DUPLICATE_NAME_SUFFIX}`;
+}
+
+async function withGymValidation<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof ZodError) {
+      throw new GymValidationError(
+        'Workout data is invalid.',
+        error.issues.map((issue) => issue.message),
+      );
+    }
+    throw error;
+  }
+}
+
+function liveTemplates(
+  templates: readonly WorkoutTemplate[],
+): WorkoutTemplate[] {
+  return templates
+    .filter((template) => template.deletedAt === null)
+    .sort((left, right) => {
+      if (left.createdAt !== right.createdAt) {
+        return left.createdAt < right.createdAt ? -1 : 1;
+      }
+      if (left.id === right.id) {
+        return 0;
+      }
+      return left.id < right.id ? -1 : 1;
+    });
+}
+
+function sortedCompletedSessions(
+  sessions: readonly WorkoutSession[],
+): WorkoutSession[] {
+  return [...sessions].sort((left, right) => {
+    if (left.startedAt !== right.startedAt) {
+      return left.startedAt < right.startedAt ? 1 : -1;
+    }
+    if (left.id === right.id) {
+      return 0;
+    }
+    return left.id < right.id ? -1 : 1;
+  });
+}
+
+async function readActiveSession(
+  reader: WorkoutSessionsReader,
+): Promise<WorkoutSession | null> {
+  const sessions = await reader.listByStatus('active');
+  return sessions[0] ?? null;
+}
+
+export function createGymService(storage: Storage): GymService {
+  const clock = storage.clock;
+
+  async function putValidatedTemplate(
+    writer: TemplateWriter,
+    candidate: WorkoutTemplate,
+    replaceId?: string,
+  ): Promise<WorkoutTemplate> {
+    const exercises = await writer.exercises.list();
+    const existing = await writer.workoutTemplates.list();
+    let nextTemplates: WorkoutTemplate[];
+    if (replaceId === undefined) {
+      nextTemplates = [...existing, candidate];
+    } else {
+      nextTemplates = existing.map((template) =>
+        template.id === replaceId ? candidate : template,
+      );
+    }
+    assertGymInvariants({
+      exercises,
+      workoutTemplates: nextTemplates,
+      workoutSessions: [],
+    });
+    await writer.workoutTemplates.put(candidate);
+    return candidate;
+  }
+
+  async function writeActiveSession(
+    sessions: WorkoutSessionsWriter,
+    transform: ActiveSessionTransform,
+    exerciseIds?: ReadonlySet<string>,
+  ): Promise<WorkoutSession> {
+    const active = await readActiveSession(sessions);
+    if (!active) {
+      throw new GymNotFoundError('No active workout session.');
+    }
+    const nextSession = transform(active);
+    assertSessionInvariants(nextSession, exerciseIds);
+    const parsed = workoutSessionSchema.parse(nextSession);
+    await sessions.put(parsed);
+    return parsed;
+  }
+
+  async function mutateActiveSession(
+    transform: ActiveSessionTransform,
+  ): Promise<WorkoutSession> {
+    return withGymValidation(() =>
+      storage.gym.workoutSessions.write((sessions) =>
+        writeActiveSession(sessions, transform),
+      ),
+    );
+  }
+
+  return {
+    async listExercises() {
+      return storage.gym.exercises.read((reader) => reader.list());
+    },
+
+    async getExercise(id) {
+      return storage.gym.exercises.read((reader) => reader.get(id));
+    },
+
+    async findOrCreateExercise(name) {
+      return withGymValidation(() =>
+        storage.gym.exercises.write(async (writer) => {
+          const nameKey = normalizeExerciseName(name);
+          const existing = await writer.getByNameKey(nameKey);
+          if (existing) {
+            return existing;
+          }
+          const timestamp = clock.nextTimestamp();
+          const exercise = exerciseRecordSchema.parse({
+            id: clock.createId(),
+            name,
+            nameKey,
+            isCustom: true,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          });
+          await writer.put(exercise);
+          return exercise;
+        }),
+      );
+    },
+
+    async listTemplates() {
+      const templates = await storage.gym.workoutTemplates.read((reader) =>
+        reader.list(),
+      );
+      return liveTemplates(templates);
+    },
+
+    async getTemplate(id) {
+      const template = await storage.gym.workoutTemplates.read((reader) =>
+        reader.get(id),
+      );
+      return template && template.deletedAt === null ? template : null;
+    },
+
+    async createTemplate(input) {
+      return withGymValidation(() =>
+        storage.gym
+          .scope(['exercises', 'workoutTemplates'])
+          .write(async (writer) => {
+            const timestamp = clock.nextTimestamp();
+            const candidate = workoutTemplateSchema.parse({
+              id: clock.createId(),
+              name: input.name,
+              exerciseIds: [...input.exerciseIds],
+              createdAt: timestamp,
+              updatedAt: timestamp,
+              deletedAt: null,
+            });
+            return putValidatedTemplate(writer, candidate);
+          }),
+      );
+    },
+
+    async updateTemplate(id, input) {
+      return withGymValidation(() =>
+        storage.gym
+          .scope(['exercises', 'workoutTemplates'])
+          .write(async (writer) => {
+            const existing = await writer.workoutTemplates.get(id);
+            if (!existing || existing.deletedAt !== null) {
+              throw new GymNotFoundError('Workout template not found.');
+            }
+            const candidate = workoutTemplateSchema.parse({
+              ...existing,
+              name: input.name,
+              exerciseIds: [...input.exerciseIds],
+              updatedAt: clock.nextTimestamp(),
+            });
+            return putValidatedTemplate(writer, candidate, id);
+          }),
+      );
+    },
+
+    async duplicateTemplate(id) {
+      return withGymValidation(() =>
+        storage.gym
+          .scope(['exercises', 'workoutTemplates'])
+          .write(async (writer) => {
+            const source = await writer.workoutTemplates.get(id);
+            if (!source || source.deletedAt !== null) {
+              throw new GymNotFoundError('Workout template not found.');
+            }
+            const timestamp = clock.nextTimestamp();
+            const candidate = workoutTemplateSchema.parse({
+              id: clock.createId(),
+              name: duplicateName(source.name),
+              exerciseIds: [...source.exerciseIds],
+              createdAt: timestamp,
+              updatedAt: timestamp,
+              deletedAt: null,
+            });
+            return putValidatedTemplate(writer, candidate);
+          }),
+      );
+    },
+
+    async softDeleteTemplate(id) {
+      return withGymValidation(() =>
+        storage.gym.workoutTemplates.write(async (writer) => {
+          const existing = await writer.get(id);
+          if (!existing || existing.deletedAt !== null) {
+            throw new GymNotFoundError('Workout template not found.');
+          }
+          const timestamp = clock.nextTimestamp();
+          const tombstone = workoutTemplateSchema.parse({
+            ...existing,
+            deletedAt: timestamp,
+            updatedAt: timestamp,
+          });
+          await writer.put(tombstone);
+          return tombstone;
+        }),
+      );
+    },
+
+    async getActiveSession() {
+      return storage.gym.workoutSessions.read((reader) =>
+        readActiveSession(reader),
+      );
+    },
+
+    async startSession(templateId, options = {}) {
+      return withGymValidation(() =>
+        storage.gym.write(async (writer) => {
+          const sessions = await writer.workoutSessions.listByStatus('active');
+          const active = sessions[0] ?? null;
+          if (active && !options.replaceActive) {
+            throw new ActiveSessionExistsError(active.id);
+          }
+          const template = await writer.workoutTemplates.get(templateId);
+          if (!template || template.deletedAt !== null) {
+            throw new GymNotFoundError('Workout template not found.');
+          }
+          const exercises = await writer.exercises.list();
+          const exerciseIds = new Set(exercises.map((exercise) => exercise.id));
+          const session = transitions.startSession(template, clock);
+          assertSessionInvariants(session, exerciseIds);
+          if (options.replaceActive) {
+            for (const existing of sessions) {
+              await writer.workoutSessions.delete(existing.id);
+            }
+          }
+          const parsed = workoutSessionSchema.parse(session);
+          await writer.workoutSessions.put(parsed);
+          return parsed;
+        }),
+      );
+    },
+
+    async setSessionSetWeight(setId, weight) {
+      return mutateActiveSession((session) =>
+        transitions.updateSessionSet(session, { setId, weight }, clock),
+      );
+    },
+
+    async setSessionSetReps(setId, reps) {
+      return mutateActiveSession((session) =>
+        transitions.updateSessionSet(session, { setId, reps }, clock),
+      );
+    },
+
+    async addDropSet(parentSetId) {
+      return mutateActiveSession((session) =>
+        transitions.addDropSet(session, { parentSetId }, clock),
+      );
+    },
+
+    async removeSessionSet(setId) {
+      return mutateActiveSession((session) =>
+        transitions.removeSessionSet(session, setId, clock),
+      );
+    },
+
+    async addSessionExercise(exerciseId) {
+      return withGymValidation(() =>
+        storage.gym
+          .scope(['exercises', 'workoutSessions'])
+          .write(async (writer) => {
+            const exercises = await writer.exercises.list();
+            if (!exercises.some((exercise) => exercise.id === exerciseId)) {
+              throw new GymNotFoundError('Exercise not found.');
+            }
+            const exerciseIds = new Set(
+              exercises.map((exercise) => exercise.id),
+            );
+            return writeActiveSession(
+              writer.workoutSessions,
+              (session) =>
+                transitions.addSessionExercise(session, { exerciseId }, clock),
+              exerciseIds,
+            );
+          }),
+      );
+    },
+
+    async removeSessionExercise(sessionExerciseId) {
+      return mutateActiveSession((session) =>
+        transitions.removeSessionExercise(session, sessionExerciseId, clock),
+      );
+    },
+
+    async finishSession() {
+      return mutateActiveSession((session) =>
+        transitions.finishSession(session, clock),
+      );
+    },
+
+    async listCompletedSessions() {
+      const sessions = await storage.gym.workoutSessions.read((reader) =>
+        reader.listByStatus('completed'),
+      );
+      return sortedCompletedSessions(sessions);
+    },
+
+    async getLastPerformance(exerciseId) {
+      const sessions = await storage.gym.workoutSessions.read((reader) =>
+        reader.listByStatus('completed'),
+      );
+      for (const session of sortedCompletedSessions(sessions)) {
+        const entry = session.exercises.find(
+          (exercise) => exercise.exerciseId === exerciseId,
+        );
+        if (!entry) {
+          continue;
+        }
+        const sets = entry.sets.filter(
+          (set) =>
+            set.parentSetId === null &&
+            (set.weight !== null || set.reps !== null),
+        );
+        if (sets.length === 0) {
+          continue;
+        }
+        return {
+          sessionId: session.id,
+          sessionName: session.name,
+          startedAt: session.startedAt,
+          completedAt: session.completedAt,
+          sets,
+        };
+      }
+      return null;
+    },
+  };
+}

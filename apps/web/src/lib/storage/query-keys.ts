@@ -5,4 +5,6 @@ export const gymKeys = {
   activeSession: ['gym', 'active-session'] as const,
   completedSessions: ['gym', 'completed-sessions'] as const,
   lastPerformance: ['gym', 'last-performance'] as const,
+  lastPerformanceFor: (exerciseId: string) =>
+    ['gym', 'last-performance', exerciseId] as const,
 } as const;
