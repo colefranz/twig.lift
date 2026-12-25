@@ -82,13 +82,22 @@ describe('describeSessionSets', () => {
     });
   });
 
-  it('treats a lone empty working set as the trailing placeholder', () => {
-    const [description] = describeSessionSets([set('only', null, null)]);
+  it('treats a lone empty or partial working set as the trailing placeholder', () => {
+    const [empty] = describeSessionSets([set('only', null, null)]);
+    const [partial] = describeSessionSets([set('only', 100, null)]);
 
-    expect(description).toMatchObject({
+    expect(empty).toMatchObject({
       kind: 'working',
       setNumber: 1,
       isTrailingPlaceholder: true,
+      canDelete: false,
+      canAddDrop: false,
+    });
+    expect(partial).toMatchObject({
+      kind: 'working',
+      setNumber: 1,
+      isTrailingPlaceholder: true,
+      filled: true,
       canDelete: false,
       canAddDrop: false,
     });

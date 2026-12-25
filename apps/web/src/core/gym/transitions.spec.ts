@@ -152,7 +152,7 @@ describe('startSession', () => {
 });
 
 describe('updateSessionSet', () => {
-  it('fills the trailing placeholder and appends a placeholder with the same row id', () => {
+  it('appends the next placeholder only after both trailing values are filled', () => {
     const clock = createClock();
     const session = startSession(
       template({ exerciseIds: [EXERCISE_A] }),
@@ -160,9 +160,23 @@ describe('updateSessionSet', () => {
     );
     const editedId = session.exercises[0]!.sets[0]!.id;
 
-    const filled = updateSessionSet(
+    const weightOnly = updateSessionSet(
       session,
       { setId: editedId, weight: 100 },
+      clock,
+    );
+    expect(weightOnly.exercises[0]!.sets).toHaveLength(1);
+    expect(weightOnly.exercises[0]!.sets[0]).toEqual({
+      id: editedId,
+      weight: 100,
+      reps: null,
+      parentSetId: null,
+    });
+    assertSessionInvariants(weightOnly, EXERCISE_ID_SET);
+
+    const filled = updateSessionSet(
+      weightOnly,
+      { setId: editedId, reps: 8 },
       clock,
     );
     const sets = filled.exercises[0]!.sets;
@@ -171,13 +185,14 @@ describe('updateSessionSet', () => {
     expect(sets[0]).toEqual({
       id: editedId,
       weight: 100,
-      reps: null,
+      reps: 8,
       parentSetId: null,
     });
     expect(sets[1]!.weight).toBeNull();
+    expect(sets[1]!.reps).toBeNull();
     expect(sets[1]!.id).not.toBe(editedId);
     expect(session.exercises[0]!.sets).toHaveLength(1);
-    expect(filled.updatedAt > session.updatedAt).toBe(true);
+    expect(filled.updatedAt > weightOnly.updatedAt).toBe(true);
     assertSessionInvariants(filled, EXERCISE_ID_SET);
   });
 
@@ -188,27 +203,38 @@ describe('updateSessionSet', () => {
       clock,
     );
     const firstId = started.exercises[0]!.sets[0]!.id;
-    const filled = updateSessionSet(
+    const weighted = updateSessionSet(
       started,
       { setId: firstId, weight: 100 },
       clock,
     );
-    const trailingId = filled.exercises[0]!.sets[1]!.id;
-    const withReps = updateSessionSet(
-      filled,
+    const firstComplete = updateSessionSet(
+      weighted,
+      { setId: firstId, reps: 8 },
+      clock,
+    );
+    const trailingId = firstComplete.exercises[0]!.sets[1]!.id;
+    const trailingWeighted = updateSessionSet(
+      firstComplete,
+      { setId: trailingId, weight: 60 },
+      clock,
+    );
+    const trailingComplete = updateSessionSet(
+      trailingWeighted,
       { setId: trailingId, reps: 8 },
       clock,
     );
     const afterEdit = updateSessionSet(
-      withReps,
+      trailingComplete,
       { setId: firstId, weight: 90, reps: 5 },
       clock,
     );
 
-    expect(withReps.exercises[0]!.sets).toHaveLength(3);
-    expect(withReps.exercises[0]!.sets[1]).toMatchObject({
+    expect(trailingWeighted.exercises[0]!.sets).toHaveLength(2);
+    expect(trailingComplete.exercises[0]!.sets).toHaveLength(3);
+    expect(trailingComplete.exercises[0]!.sets[1]).toMatchObject({
       id: trailingId,
-      weight: null,
+      weight: 60,
       reps: 8,
     });
     expect(afterEdit.exercises[0]!.sets).toHaveLength(3);
@@ -250,9 +276,14 @@ describe('addDropSet', () => {
       clock,
     );
     const parentId = started.exercises[0]!.sets[0]!.id;
-    const filled = updateSessionSet(
+    const weighted = updateSessionSet(
       started,
       { setId: parentId, weight: 100 },
+      clock,
+    );
+    const filled = updateSessionSet(
+      weighted,
+      { setId: parentId, reps: 5 },
       clock,
     );
     const firstDrop = addDropSet(filled, { parentSetId: parentId }, clock);
@@ -289,9 +320,14 @@ describe('removeSessionSet', () => {
       clock,
     );
     const parentId = started.exercises[0]!.sets[0]!.id;
-    const filled = updateSessionSet(
+    const weighted = updateSessionSet(
       started,
       { setId: parentId, weight: 100 },
+      clock,
+    );
+    const filled = updateSessionSet(
+      weighted,
+      { setId: parentId, reps: 5 },
       clock,
     );
     const withDrop = addDropSet(filled, { parentSetId: parentId }, clock);

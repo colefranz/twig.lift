@@ -1,8 +1,12 @@
 'use client';
 
-import { IconButton, Stack, TextField, Typography } from '@mui/material';
+import { Box, IconButton, TextField, Typography } from '@mui/material';
+import type { KeyboardEvent } from 'react';
 import type { SessionSetDescription } from '../../core/gym/session-format';
-import { useBufferedNumber } from '../../hooks/useBufferedNumber';
+import {
+  useBufferedNumber,
+  type BufferedNumberInput,
+} from '../../hooks/useBufferedNumber';
 import { parseRepsText, parseWeightText } from '../../lib/numeric-input';
 import { CloseIcon } from '../AppIcons';
 
@@ -15,6 +19,87 @@ export interface SessionSetRowProps {
   readonly onRepsCommit: (reps: number | null) => Promise<void> | void;
   readonly onAddDrop: () => void;
   readonly onRemove: () => void;
+}
+
+interface SetValueFieldProps {
+  readonly label: string;
+  readonly inputMode: 'decimal' | 'numeric';
+  readonly input: BufferedNumberInput;
+  readonly disabled: boolean;
+  readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+}
+
+function SetValueField({
+  label,
+  inputMode,
+  input,
+  disabled,
+  onKeyDown,
+}: SetValueFieldProps) {
+  return (
+    <TextField
+      size="small"
+      disabled={disabled}
+      value={input.text}
+      onChange={(event) => input.onChange(event.target.value)}
+      onBlur={input.onBlur}
+      sx={{
+        flex: 1,
+        minWidth: 0,
+        '& input': {
+          textAlign: 'center',
+        },
+      }}
+      slotProps={{
+        htmlInput: {
+          inputMode,
+          'aria-label': label,
+          autoComplete: 'off',
+          onKeyDown,
+        },
+      }}
+    />
+  );
+}
+
+const FOCUS_NEXT_TIMEOUT_MS = 3000;
+const SET_INPUT_SELECTOR = 'article input';
+
+function visibleSetInputs(): HTMLInputElement[] {
+  return Array.from(
+    document.querySelectorAll<HTMLInputElement>(SET_INPUT_SELECTOR),
+  ).filter((input) => !input.disabled && input.getClientRects().length > 0);
+}
+
+function focusNextSetInput(current: HTMLInputElement): boolean {
+  const inputs = visibleSetInputs();
+  const index = inputs.indexOf(current);
+  if (index === -1) {
+    return false;
+  }
+  const next = inputs[index + 1];
+  if (!next) {
+    return false;
+  }
+  next.focus();
+  return true;
+}
+
+function moveToNextSetInput(current: HTMLInputElement): void {
+  if (focusNextSetInput(current)) {
+    return;
+  }
+  const observer = new MutationObserver(() => {
+    if (focusNextSetInput(current)) {
+      stop();
+    }
+  });
+  const timeout = window.setTimeout(stop, FOCUS_NEXT_TIMEOUT_MS);
+  function stop() {
+    observer.disconnect();
+    window.clearTimeout(timeout);
+  }
+  observer.observe(document.body, { childList: true, subtree: true });
 }
 
 function describeSetLabel(
@@ -53,104 +138,76 @@ export function SessionSetRow({
   const label = describeSetLabel(exerciseName, description);
   const setNumberLabel =
     description.kind === 'drop' ? '↳' : `Set ${description.setNumber}`;
-  const hasActions = description.canAddDrop || description.canDelete;
+
+  const handleKeyDown =
+    (
+      input: BufferedNumberInput,
+    ): ((event: KeyboardEvent<HTMLInputElement>) => void) =>
+    (event) => {
+      input.onKeyDown(event);
+      if (event.key === 'Enter') {
+        moveToNextSetInput(event.currentTarget);
+      }
+    };
 
   return (
-    <Stack
-      spacing={0.5}
+    <Box
       sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1,
         minWidth: 0,
         pl: description.kind === 'drop' ? 3 : 0,
       }}
     >
-      <Stack
-        direction="row"
-        sx={{
-          alignItems: 'center',
-          gap: 1,
-          minWidth: 0,
-        }}
+      <Typography
+        variant="body2"
+        aria-hidden={description.kind === 'drop'}
+        noWrap
+        sx={{ flexShrink: 0 }}
       >
-        <Typography
-          variant="body2"
-          aria-hidden={description.kind === 'drop'}
-          sx={{
-            width: description.kind === 'drop' ? 20 : 44,
-            flexShrink: 0,
-          }}
-        >
-          {setNumberLabel}
-        </Typography>
-        <TextField
-          size="small"
-          disabled={inputDisabled}
-          value={weight.text}
-          onChange={(event) => weight.onChange(event.target.value)}
-          onBlur={weight.onBlur}
-          sx={{ flex: '1 1 0', minWidth: 0 }}
-          slotProps={{
-            htmlInput: {
-              inputMode: 'decimal',
-              'aria-label': `${label} weight`,
-              autoComplete: 'off',
-              onKeyDown: weight.onKeyDown,
-            },
-          }}
-        />
-        <Typography variant="body2" aria-hidden sx={{ flexShrink: 0 }}>
-          lbs
-        </Typography>
-        <Typography variant="body2" aria-hidden sx={{ flexShrink: 0 }}>
-          ×
-        </Typography>
-        <TextField
-          size="small"
-          disabled={inputDisabled}
-          value={reps.text}
-          onChange={(event) => reps.onChange(event.target.value)}
-          onBlur={reps.onBlur}
-          sx={{ flex: '1 1 0', minWidth: 0 }}
-          slotProps={{
-            htmlInput: {
-              inputMode: 'numeric',
-              'aria-label': `${label} reps`,
-              autoComplete: 'off',
-              onKeyDown: reps.onKeyDown,
-            },
-          }}
-        />
-      </Stack>
-      {hasActions ? (
-        <Stack
-          direction="row"
-          sx={{ justifyContent: 'flex-end', gap: 1, minWidth: 0 }}
-        >
-          {description.canAddDrop ? (
-            <IconButton
-              type="button"
-              size="small"
-              aria-label={`Add drop set to ${label}`}
-              disabled={actionsDisabled}
-              onClick={onAddDrop}
-              sx={{ minWidth: 44, minHeight: 44 }}
-            >
-              <span aria-hidden>+↓</span>
-            </IconButton>
-          ) : null}
-          {description.canDelete ? (
-            <IconButton
-              type="button"
-              size="small"
-              aria-label={`Remove ${label}`}
-              disabled={actionsDisabled}
-              onClick={onRemove}
-              sx={{ minWidth: 44, minHeight: 44 }}
-            >
-              <CloseIcon fontSize="small" />
-            </IconButton>
-          ) : null}
-        </Stack>
-      ) : null}
-    </Stack>
+        {setNumberLabel}
+      </Typography>
+      <SetValueField
+        label={`${label} weight`}
+        inputMode="decimal"
+        input={weight}
+        disabled={inputDisabled}
+        onKeyDown={handleKeyDown(weight)}
+      />
+      <Typography variant="body2" aria-hidden sx={{ flexShrink: 0 }}>
+        lbs
+      </Typography>
+      <Typography variant="body2" aria-hidden sx={{ flexShrink: 0 }}>
+        ×
+      </Typography>
+      <SetValueField
+        label={`${label} reps`}
+        inputMode="numeric"
+        input={reps}
+        disabled={inputDisabled}
+        onKeyDown={handleKeyDown(reps)}
+      />
+      <IconButton
+        type="button"
+        size="small"
+        aria-label={`Add drop set to ${label}`}
+        disabled={!description.canAddDrop || actionsDisabled}
+        onClick={onAddDrop}
+        sx={{ flexShrink: 0 }}
+      >
+        <span aria-hidden>+↓</span>
+      </IconButton>
+      <IconButton
+        type="button"
+        size="small"
+        aria-label={`Remove ${label}`}
+        disabled={!description.canDelete || actionsDisabled}
+        onClick={onRemove}
+        sx={{ flexShrink: 0 }}
+      >
+        <CloseIcon fontSize="small" />
+      </IconButton>
+    </Box>
   );
 }

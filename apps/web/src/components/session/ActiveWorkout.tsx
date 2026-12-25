@@ -6,13 +6,25 @@ import {
   Box,
   Button,
   Container,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
   IconButton,
   Stack,
   Typography,
 } from '@mui/material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { GymNotFoundError, GymValidationError } from '../../core/gym/errors';
 import { useFindOrCreateExercise } from '../../hooks/useGymCommands';
 import { useActiveSession, useExercises } from '../../hooks/useGymQueries';
@@ -149,6 +161,12 @@ function ActiveWorkoutSession({
     () => new Set(session.exercises[0] ? [session.exercises[0].id] : []),
   );
   const [actionError, setActionError] = useState<string | null>(null);
+  const [removeExerciseTarget, setRemoveExerciseTarget] = useState<{
+    readonly id: string;
+    readonly name: string;
+  } | null>(null);
+  const removeExerciseTitleId = useId();
+  const removeExerciseDescriptionId = useId();
   const [structuralPending, setStructuralPending] = useState(false);
   const finishRequestedRef = useRef(false);
   const structuralPendingRef = useRef(false);
@@ -287,12 +305,33 @@ function ActiveWorkoutSession({
     runStructural(queue.removeSet(setId), 'Could not remove this set.');
   };
 
-  const handleRemoveExercise = (sessionExerciseId: string) => {
+  const handleRequestRemoveExercise = (
+    sessionExerciseId: string,
+    exerciseName: string,
+  ) => {
     if (structuralDisabled) {
       return;
     }
+    setActionError(null);
+    setRemoveExerciseTarget({ id: sessionExerciseId, name: exerciseName });
+  };
+
+  const handleCancelRemoveExercise = () => {
+    setRemoveExerciseTarget(null);
+  };
+
+  const handleConfirmRemoveExercise = () => {
+    if (!removeExerciseTarget) {
+      return;
+    }
+    if (structuralDisabled) {
+      setRemoveExerciseTarget(null);
+      return;
+    }
+    const { id } = removeExerciseTarget;
+    setRemoveExerciseTarget(null);
     runStructural(
-      queue.removeExercise(sessionExerciseId),
+      queue.removeExercise(id),
       'Could not remove this exercise.',
     );
   };
@@ -395,7 +434,9 @@ function ActiveWorkoutSession({
                 inputDisabled={finishing}
                 structuralDisabled={structuralDisabled}
                 onToggle={() => handleToggle(exerciseEntry.id)}
-                onRemove={() => handleRemoveExercise(exerciseEntry.id)}
+                onRemove={() =>
+                  handleRequestRemoveExercise(exerciseEntry.id, exerciseName)
+                }
                 onSetWeight={handleSetWeight}
                 onSetReps={handleSetReps}
                 onAddDrop={handleAddDrop}
@@ -416,6 +457,40 @@ function ActiveWorkoutSession({
           </Box>
         </Stack>
       </Container>
+      <Dialog
+        open={removeExerciseTarget !== null}
+        onClose={handleCancelRemoveExercise}
+        aria-labelledby={removeExerciseTitleId}
+        aria-describedby={removeExerciseDescriptionId}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle id={removeExerciseTitleId}>
+          Skip/replace this today?
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id={removeExerciseDescriptionId}>
+            Remove {removeExerciseTarget?.name ?? ''} from this workout? Your
+            saved workout stays unchanged.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={handleCancelRemoveExercise}
+            disabled={structuralDisabled}
+          >
+            Cancel
+          </Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={handleConfirmRemoveExercise}
+            disabled={structuralDisabled}
+          >
+            Remove
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 }

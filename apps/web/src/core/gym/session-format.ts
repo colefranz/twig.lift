@@ -32,6 +32,10 @@ function isFilledSet(set: PerformanceSet): boolean {
   return set.weight !== null || set.reps !== null;
 }
 
+function isCompleteSet(set: PerformanceSet): boolean {
+  return set.weight !== null && set.reps !== null;
+}
+
 export function describeSessionSets(
   sets: readonly SessionSet[],
 ): SessionSetDescription[] {
@@ -44,7 +48,8 @@ export function describeSessionSets(
     if (set.parentSetId === null) {
       workingCount += 1;
       workingNumbers.set(set.id, workingCount);
-      const isTrailingPlaceholder = index === sets.length - 1 && !filled;
+      const isTrailingSet = index === sets.length - 1;
+      const isTrailingPlaceholder = isTrailingSet && !isCompleteSet(set);
       return {
         set,
         kind: 'working',
@@ -53,8 +58,8 @@ export function describeSessionSets(
         dropNumber: null,
         isTrailingPlaceholder,
         filled,
-        canDelete: !isTrailingPlaceholder,
-        canAddDrop: filled,
+        canDelete: !isTrailingSet,
+        canAddDrop: filled && !isTrailingSet,
       };
     }
 

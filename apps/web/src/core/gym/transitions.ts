@@ -29,6 +29,10 @@ function isFilledSet(set: SessionSet): boolean {
   return set.weight !== null || set.reps !== null;
 }
 
+function isCompleteSet(set: SessionSet): boolean {
+  return set.weight !== null && set.reps !== null;
+}
+
 function requireActive(session: WorkoutSession): void {
   if (session.status !== 'active') {
     throw new GymValidationError(
@@ -140,7 +144,7 @@ export function updateSessionSet(
   const isTrailingSet =
     location.index === location.exercise.sets.length - 1 &&
     updatedSet.parentSetId === null;
-  if (isTrailingSet && isFilledSet(updatedSet)) {
+  if (isTrailingSet && isCompleteSet(updatedSet)) {
     sets.push(createPlaceholderSet(clock));
   }
 

@@ -462,7 +462,7 @@ describe('gymInvariantViolations', () => {
         }),
       ),
     ).toContain(
-      `Active session ${SESSION_ID} exercise ${EXERCISE_ENTRY_ID} must end with an empty working set`,
+      `Active session ${SESSION_ID} exercise ${EXERCISE_ENTRY_ID} must end with an incomplete working set`,
     );
 
     expect(
@@ -596,7 +596,28 @@ describe('sessionInvariantViolations', () => {
         new Set(['ex-a']),
       ),
     ).toContain(
-      `Active session ${SESSION_ID} exercise ${EXERCISE_ENTRY_ID} must end with an empty working set`,
+      `Active session ${SESSION_ID} exercise ${EXERCISE_ENTRY_ID} must end with an incomplete working set`,
     );
+    expect(
+      sessionInvariantViolations(
+        activeSession({
+          exercises: [
+            {
+              id: EXERCISE_ENTRY_ID,
+              exerciseId: 'ex-a',
+              sets: [
+                {
+                  id: PLACEHOLDER_SET_ID,
+                  weight: 100,
+                  reps: null,
+                  parentSetId: null,
+                },
+              ],
+            },
+          ],
+        }),
+        new Set(['ex-a']),
+      ),
+    ).toEqual([]);
   });
 });

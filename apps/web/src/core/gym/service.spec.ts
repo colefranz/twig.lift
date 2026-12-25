@@ -412,10 +412,10 @@ describe('session editing', () => {
     const exercisesRead = vi.spyOn(storage.gym.exercises, 'read');
 
     await gym.setSessionSetWeight(placeholderId, 100);
+    await gym.setSessionSetReps(placeholderId, 5);
     const withDrop = await gym.addDropSet(placeholderId);
     const dropId = withDrop.exercises[0]!.sets[1]!.id;
     await gym.removeSessionSet(dropId);
-    await gym.setSessionSetReps(placeholderId, 5);
     const withExercise = await gym.addSessionExercise('ex-b');
     await gym.removeSessionExercise(withExercise.exercises[1]!.id);
     await gym.finishSession();
@@ -444,9 +444,11 @@ describe('session editing', () => {
     const placeholderId = started.exercises[0]!.sets[0]!.id;
 
     const weighted = await gym.setSessionSetWeight(placeholderId, 100);
-    expect(weighted.exercises[0]!.sets).toHaveLength(2);
+    expect(weighted.exercises[0]!.sets).toHaveLength(1);
     expect(weighted.exercises[0]!.sets[0]!.id).toBe(placeholderId);
-    const trailingId = weighted.exercises[0]!.sets[1]!.id;
+    const withReps = await gym.setSessionSetReps(placeholderId, 5);
+    expect(withReps.exercises[0]!.sets).toHaveLength(2);
+    const trailingId = withReps.exercises[0]!.sets[1]!.id;
 
     const withDrop = await gym.addDropSet(placeholderId);
     const dropId = withDrop.exercises[0]!.sets[1]!.id;
@@ -461,9 +463,9 @@ describe('session editing', () => {
       reps: null,
     });
 
-    const withReps = await gym.setSessionSetReps(placeholderId, 5);
-    expect(withReps.exercises[0]!.sets).toHaveLength(3);
-    const filledTrailing = await gym.setSessionSetWeight(trailingId, 50);
+    const trailingWeighted = await gym.setSessionSetWeight(trailingId, 50);
+    expect(trailingWeighted.exercises[0]!.sets).toHaveLength(3);
+    const filledTrailing = await gym.setSessionSetReps(trailingId, 8);
     expect(filledTrailing.exercises[0]!.sets).toHaveLength(4);
     const nextPlaceholderId = filledTrailing.exercises[0]!.sets[3]!.id;
 

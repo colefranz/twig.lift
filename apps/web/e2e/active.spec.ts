@@ -297,13 +297,18 @@ test('logs sets, auto-appends with focus retained, and persists after reload', a
   const weight = setInput(page, 'Bench Press set 1 weight');
   const reps = setInput(page, 'Bench Press set 1 reps');
   await weight.fill('135');
-  await expect(setInput(page, 'Bench Press set 2 weight')).toBeVisible();
+  await expect(setInput(page, 'Bench Press set 2 weight')).toHaveCount(0);
   await expect(weight).toBeFocused();
   await expect(weight).toHaveValue('135');
 
+  await weight.press('Enter');
+  await expect(reps).toBeFocused();
   await reps.fill('8');
   await expect(reps).toBeFocused();
   await expect(reps).toHaveValue('8');
+  await reps.press('Enter');
+  await expect(setInput(page, 'Bench Press set 2 weight')).toBeVisible();
+  await expect(setInput(page, 'Bench Press set 2 weight')).toBeFocused();
   await expect(button(page, 'Add drop set to Bench Press set 1')).toBeEnabled();
   await expect(button(page, 'Remove Bench Press set 1')).toBeVisible();
 
@@ -323,8 +328,9 @@ test('orders drops under their parent, deletes drops, and cascades working set d
   const card = article(page, 'Bench Press');
 
   await setInput(page, 'Bench Press set 1 weight').fill('100');
-  await expect(setInput(page, 'Bench Press set 2 weight')).toBeVisible();
+  await expect(setInput(page, 'Bench Press set 2 weight')).toHaveCount(0);
   await setInput(page, 'Bench Press set 1 reps').fill('5');
+  await expect(setInput(page, 'Bench Press set 2 weight')).toBeVisible();
 
   await expect(button(page, 'Add drop set to Bench Press set 1')).toBeEnabled();
   await button(page, 'Add drop set to Bench Press set 1').click();
@@ -362,17 +368,18 @@ test('orders drops under their parent, deletes drops, and cascades working set d
   );
   await expect(
     button(page, 'Add drop set to Bench Press set 1 drop 1'),
-  ).toHaveCount(0);
+  ).toBeDisabled();
 
   await setInput(page, 'Bench Press set 2 weight').fill('110');
-  await expect(setInput(page, 'Bench Press set 3 weight')).toBeVisible();
+  await expect(setInput(page, 'Bench Press set 3 weight')).toHaveCount(0);
   await setInput(page, 'Bench Press set 2 reps').fill('5');
+  await expect(setInput(page, 'Bench Press set 3 weight')).toBeVisible();
   await expect(button(page, 'Add drop set to Bench Press set 2')).toBeEnabled();
   await button(page, 'Add drop set to Bench Press set 2').click();
   await expect(setInput(page, 'Bench Press set 2 drop 1 weight')).toBeVisible();
   await expect(
     button(page, 'Add drop set to Bench Press set 2 drop 1'),
-  ).toHaveCount(0);
+  ).toBeDisabled();
 
   await button(page, 'Remove Bench Press set 2').click();
   await expect(setInput(page, 'Bench Press set 2 drop 1 weight')).toHaveCount(
@@ -380,10 +387,8 @@ test('orders drops under their parent, deletes drops, and cascades working set d
   );
   await expect(setInput(page, 'Bench Press set 3 weight')).toHaveCount(0);
   await expect(setInput(page, 'Bench Press set 2 weight')).toHaveValue('');
-  await expect(button(page, 'Remove Bench Press set 2')).toHaveCount(0);
-  await expect(button(page, 'Add drop set to Bench Press set 2')).toHaveCount(
-    0,
-  );
+  await expect(button(page, 'Remove Bench Press set 2')).toBeDisabled();
+  await expect(button(page, 'Add drop set to Bench Press set 2')).toBeDisabled();
 });
 
 test('keeps session exercise changes local and preserves them across Back and Resume', async ({
@@ -418,6 +423,13 @@ test('keeps session exercise changes local and preserves them across Back and Re
   await expect(setInput(page, 'Landmine Press set 1 weight')).toBeVisible();
 
   await button(page, 'Remove Bench Press').click();
+  const confirmDialog = page.getByRole('dialog');
+  await expect(confirmDialog).toBeVisible();
+  await expect(
+    confirmDialog.getByRole('heading', { name: 'Skip/replace this today?' }),
+  ).toBeVisible();
+  await confirmDialog.getByRole('button', { name: 'Remove' }).click();
+  await expect(confirmDialog).toBeHidden();
   await expect(article(page, 'Bench Press')).toHaveCount(0);
   await combobox.fill('bench');
   const benchOption = option(page, 'Bench Press');
@@ -453,8 +465,9 @@ test('finishes the workout, cleans up rows, and shows last performance next time
   await expectActiveHeading(page, 'Push Day');
 
   await setInput(page, 'Bench Press set 1 weight').fill('135');
-  await expect(setInput(page, 'Bench Press set 2 weight')).toBeVisible();
+  await expect(setInput(page, 'Bench Press set 2 weight')).toHaveCount(0);
   await setInput(page, 'Bench Press set 1 reps').fill('8');
+  await expect(setInput(page, 'Bench Press set 2 weight')).toBeVisible();
   await expect(button(page, 'Add drop set to Bench Press set 1')).toBeEnabled();
   await button(page, 'Add drop set to Bench Press set 1').click();
   await expect(setInput(page, 'Bench Press set 1 drop 1 weight')).toBeVisible();
@@ -520,6 +533,29 @@ test('keeps filled set rows and actions usable on a narrow viewport', async ({
   await expect(addDrop).toBeEnabled();
   await expect(addDrop).toBeInViewport();
   await expect(removeSet).toBeInViewport();
+
+  const rowCenters = await page.evaluate(() => {
+    const centerY = (label: string) => {
+      const element = document.querySelector(`input[aria-label="${label}"]`);
+      const rect = element?.getBoundingClientRect();
+      return rect ? rect.top + rect.height / 2 : null;
+    };
+    const buttonCenterY = (label: string) => {
+      const element = document.querySelector(`button[aria-label="${label}"]`);
+      const rect = element?.getBoundingClientRect();
+      return rect ? rect.top + rect.height / 2 : null;
+    };
+    return {
+      weight: centerY('Bench Press set 1 weight'),
+      addDrop: buttonCenterY('Add drop set to Bench Press set 1'),
+      removeSet: buttonCenterY('Remove Bench Press set 1'),
+    };
+  });
+  expect(rowCenters.weight).not.toBeNull();
+  expect(rowCenters.addDrop).not.toBeNull();
+  expect(rowCenters.removeSet).not.toBeNull();
+  expect(Math.abs(rowCenters.addDrop! - rowCenters.weight!)).toBeLessThan(4);
+  expect(Math.abs(rowCenters.removeSet! - rowCenters.weight!)).toBeLessThan(4);
 
   const widths = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,

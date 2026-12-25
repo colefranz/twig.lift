@@ -161,11 +161,10 @@ export function sessionInvariantViolations(
       if (
         !lastSet ||
         lastSet.parentSetId !== null ||
-        lastSet.weight !== null ||
-        lastSet.reps !== null
+        (lastSet.weight !== null && lastSet.reps !== null)
       ) {
         violations.push(
-          `Active session ${session.id} exercise ${exercise.id} must end with an empty working set`,
+          `Active session ${session.id} exercise ${exercise.id} must end with an incomplete working set`,
         );
       }
     }
