@@ -6,6 +6,7 @@ import { openAsUser, readStoredAccounts } from './support';
 const SEEDED_EXERCISE_COUNT = BUILT_IN_EXERCISES.length;
 const IMPORTED_EXERCISE_ID = '11111111-1111-4111-8111-111111111111';
 const IMPORTED_TEMPLATE_ID = '22222222-2222-4222-8222-222222222222';
+const IMPORTED_TOMBSTONE_TEMPLATE_ID = '66666666-6666-4666-8666-666666666666';
 
 const importedSnapshot = {
   version: 1,
@@ -28,6 +29,14 @@ const importedSnapshot = {
       createdAt: '2020-01-01T00:00:00.000Z',
       updatedAt: '2020-01-01T00:00:00.000Z',
       deletedAt: null,
+    },
+    {
+      id: IMPORTED_TOMBSTONE_TEMPLATE_ID,
+      name: 'Old Split',
+      exerciseIds: [IMPORTED_EXERCISE_ID],
+      createdAt: '2020-01-01T00:00:00.000Z',
+      updatedAt: '2020-01-02T00:00:00.000Z',
+      deletedAt: '2020-01-02T00:00:00.000Z',
     },
   ],
   workoutSessions: [
@@ -128,6 +137,15 @@ test('exports a backup and restores it after local changes', async ({
   const restored = await exportSnapshot(page);
   expect(restored.exercises).toEqual(importedSnapshot.exercises);
   expect(restored.workoutTemplates).toEqual(importedSnapshot.workoutTemplates);
+  expect(restored.workoutTemplates).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: IMPORTED_TOMBSTONE_TEMPLATE_ID,
+        name: 'Old Split',
+        deletedAt: '2020-01-02T00:00:00.000Z',
+      }),
+    ]),
+  );
   expect(restored.workoutSessions).toEqual(importedSnapshot.workoutSessions);
 
   expect(await readStoredAccounts(page)).toEqual(initialAccounts);
@@ -141,6 +159,15 @@ test('exports a backup and restores it after local changes', async ({
   expect(afterReload.exercises).toEqual(importedSnapshot.exercises);
   expect(afterReload.workoutTemplates).toEqual(
     importedSnapshot.workoutTemplates,
+  );
+  expect(afterReload.workoutTemplates).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: IMPORTED_TOMBSTONE_TEMPLATE_ID,
+        name: 'Old Split',
+        deletedAt: '2020-01-02T00:00:00.000Z',
+      }),
+    ]),
   );
   expect(afterReload.workoutSessions).toEqual(importedSnapshot.workoutSessions);
 });

@@ -1,6 +1,6 @@
 # twig.lift
 
-A local-first, browser-only Next.js 16 static-export PWA. User records live in IndexedDB behind app-owned ports, device settings live in `localStorage`, and there is no backend server in the app path.
+A local-first, browser-only Next.js 16 static-export PWA for logging lifting workouts: a built-in and custom exercise catalog, reusable workout templates, and an active session tracker with working and drop sets. User records live in IndexedDB behind app-owned ports, device settings live in `localStorage`, and there is no backend server in the app path.
 
 ## Stack
 
@@ -20,6 +20,21 @@ The MUI dark theme, Quicksand typography, and shared component styling live in `
 - npm (used for the workspace lockfile)
 
 Install with `npm ci`. The `@branz/contracts` `prepare` script builds its `dist` on install.
+
+## Routes and data
+
+- `/` shows the landing when signed out and replaces to `/home` when signed in.
+- `/onboarding` runs the install, account, and finish steps (skipping install when standalone and account when already signed in), then replaces to `/home`.
+- `/home` lists workout templates, starts or resumes a session, and soft-deletes templates.
+- `/create` builds a new workout template.
+- `/edit?id=<id>` edits a template; the `id` query parameter is read with `useSearchParams` inside a `Suspense` boundary so the statically exported route can hydrate.
+- `/active` logs the active session: working sets, drops, and exercise changes.
+- `/account` renames the account, manages backup/restore and transfer codes, shows install guidance, and signs out.
+- Signed-in routes gate on the active identity; signed-out users are redirected to `/`.
+- IndexedDB database `twig-lift-db` version 2 stores `accounts`, `exercises`, `workoutTemplates`, and `workoutSessions`.
+- Account records live in IndexedDB with a unique `byNameKey` index; exercises also have a unique `byNameKey` index.
+- The built-in exercise catalog is seeded at storage readiness and seeding is idempotent.
+- The active account name is a `localStorage` pointer at `twig-lift.account.v1`; all device keys use the `twig-lift.` namespace (for example `twig-lift.settings.v1` and the onboarding keys).
 
 ## `@branz/local-first` dependency
 
@@ -82,11 +97,14 @@ Playwright's web server builds the contracts and web export and starts the previ
 
 ## Snapshots, backups, and secrets
 
-- Snapshots contain only storage records and their tombstones; no secrets and no device settings. The allowed `storageSnapshotSchema` fields are `version`, `exportedAt`, and each item's `id`, `name`, `notes`, `createdAt`, `updatedAt`, and `deletedAt`.
+- Snapshots use `STORAGE_SNAPSHOT_VERSION = 1` and the `storageSnapshotSchema` shape: `version`, `exportedAt`, `exercises`, `workoutTemplates`, and `workoutSessions`.
+- Exports include the full exercise catalog, live and tombstoned templates (`deletedAt` non-null), and both active and completed sessions.
+- Accounts, identity, and device settings are excluded from snapshots; restoring a backup on another device requires onboarding there first.
+- Restore replaces only the gym stores (`exercises`, `workoutTemplates`, `workoutSessions`) atomically in one transaction; account records stay untouched.
 - `createSnapshotEngine` from `@branz/local-first/snapshot` owns export timestamping, validation-ceiling orchestration, staged parsing, apply ordering, and applied events; app callbacks in `core/snapshot/snapshot.ts` own schema, merge, key policy, and preview/outcome shapes.
 - `createRestoreController` owns restore state and stale-request protection; `hooks/useSnapshotRestore.ts` adapts it to React and `core/snapshot/restore-messages.ts` supplies app-owned messages and error mapping.
-- File and clipboard transports declare `carriesSecrets: true`. The clipboard transport encodes snapshots as `twiglift1.` transfer codes.
-- `snapshot.keyPolicy.forTransport(snapshot, capability)` returns the snapshot unchanged when `carriesSecrets` is true. Otherwise it validates with `storageSnapshotSchema` (throwing `InvalidSnapshotError` on failure) and returns a fresh object containing only the allowlisted fields, stripping unknown fields without mutating the input.
+- File and clipboard transports declare `carriesSecrets: true`. File backups download as `twig-lift-snapshot.json`; clipboard transport encodes snapshots as `twiglift1.` transfer codes.
+- `snapshot.keyPolicy.forTransport(snapshot, capability)` returns the snapshot unchanged when `carriesSecrets` is true. Otherwise it validates with `storageSnapshotSchema` (throwing `InvalidSnapshotError` on failure) and returns a fresh object containing only the exercise, template, and session schema fields, stripping unknown fields without mutating the input.
 - Device settings use `localStorage` via `@branz/local-first/settings` and are excluded from snapshots.
 - Imported records dated in the future are rejected relative to a clock ceiling; rejected input leaves local data and emitted events unchanged.
 
@@ -99,4 +117,4 @@ Playwright's web server builds the contracts and web export and starts the previ
 
 ## Sync extension point
 
-There is no built-in sync or backend. Use the headless `reconcile` primitive (`snapshot.reconcile(local, incoming)`) to merge snapshots: union by item id, newest `updatedAt` wins, tombstone wins ties, then canonical JSON lexicographic tiebreak, with the later `exportedAt`. Applying a remote snapshot replaces storage with `origin: 'remote'` and emits a single `SnapshotAppliedEvent`; providers subscribe once and invalidate caches. Local writes invalidate through `onWrite`. Any future sync adapter should use these storage ports and primitives without depending on React.
+There is no built-in sync or backend. Use the headless `reconcile` primitive (`snapshot.reconcile(local, incoming)`) to merge snapshots: it unions records by ID, keeps the newest `updatedAt`, prefers a tombstone on timestamp ties, then breaks remaining ties by canonical JSON lexicographic order. Reconcile retains only the most recently started active session and takes the later `exportedAt`. Applying a remote snapshot replaces the gym stores with `origin: 'remote'` and emits a single `SnapshotAppliedEvent`; providers subscribe once and invalidate caches. Local writes invalidate through `onWrite`, which reacts only to `origin === 'local'`. Any future sync adapter should use these storage ports and primitives without depending on React.

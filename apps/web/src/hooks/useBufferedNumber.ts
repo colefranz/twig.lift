@@ -99,7 +99,11 @@ export function useBufferedNumber({
       commitDraft();
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      setState((current) => ({ ...current, draft: null }));
+      setState((current) => ({
+        ...current,
+        draft: null,
+        lastRequestFailed: false,
+      }));
     }
   };
 
