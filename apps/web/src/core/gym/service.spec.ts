@@ -355,6 +355,31 @@ describe('active session', () => {
     expect(completed[0]!.id).toBe(finished.id);
   });
 
+  it('cancels the active session without recording history', async () => {
+    const { storage, gym } = trackService();
+    await addExercise(storage, 'ex-a', 'Exercise A');
+    const template = await gym.createTemplate({
+      name: 'Push Day',
+      exerciseIds: ['ex-a'],
+    });
+    const started = await gym.startSession(template.id);
+    const setId = started.exercises[0]!.sets[0]!.id;
+    await gym.setSessionSetWeight(setId, 100);
+    await gym.setSessionSetReps(setId, 5);
+
+    const cancelled = await gym.cancelSession();
+
+    expect(cancelled.id).toBe(started.id);
+    expect(await gym.getActiveSession()).toBeNull();
+    expect(await gym.listCompletedSessions()).toEqual([]);
+    expect(
+      await storage.gym.workoutSessions.read((reader) =>
+        reader.get(started.id),
+      ),
+    ).toBeNull();
+    await expect(gym.cancelSession()).rejects.toBeInstanceOf(GymNotFoundError);
+  });
+
   it('keeps templates unchanged by session edits and isolates session snapshots', async () => {
     const { storage, gym } = trackService();
     await addExercise(storage, 'ex-a', 'Exercise A');

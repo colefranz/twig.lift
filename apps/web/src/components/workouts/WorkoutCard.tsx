@@ -49,11 +49,11 @@ export function WorkoutCard({
             <Stack
               direction="row"
               sx={{
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 2,
               }}
             >
-              <Box>
+              <Box sx={{flex: 1}}>
                 <Typography component="h2" variant="subtitle1">
                   {template.name}
                 </Typography>
@@ -61,6 +61,14 @@ export function WorkoutCard({
                   {formatExerciseCount(template.exerciseIds.length)}
                 </Typography>
               </Box>
+              <Button
+                variant="contained"
+                size="small"
+                disabled={startDisabled}
+                onClick={() => onStart(template)}
+              >
+                Start
+              </Button>
               <IconButton
                 id={menuButtonId}
                 aria-label={`Actions for ${template.name}`}
@@ -73,16 +81,6 @@ export function WorkoutCard({
               >
                 <MoreIcon fontSize="small" />
               </IconButton>
-            </Stack>
-            <Stack direction="row">
-              <Button
-                variant="contained"
-                size="small"
-                disabled={startDisabled}
-                onClick={() => onStart(template)}
-              >
-                Start
-              </Button>
             </Stack>
           </Stack>
         </CardContent>

@@ -17,6 +17,7 @@ export interface SessionCommandQueue {
   addExercise(exerciseId: string): Promise<WorkoutSession>;
   removeExercise(sessionExerciseId: string): Promise<WorkoutSession>;
   finish(): Promise<WorkoutSession>;
+  cancel(): Promise<WorkoutSession>;
 }
 
 function requireService(service: GymService | null): GymService {
@@ -93,6 +94,20 @@ export function useSessionCommandQueue(): SessionCommandQueue {
     });
   }, [enqueue, queryClient, refreshIfNotFound, service]);
 
+  const cancel = useCallback((): Promise<WorkoutSession> => {
+    return enqueue(async () => {
+      try {
+        const cancelled = await requireService(service).cancelSession();
+        await queryClient.cancelQueries({ queryKey: gymKeys.activeSession });
+        queryClient.setQueryData(gymKeys.activeSession, null);
+        return cancelled;
+      } catch (error) {
+        refreshIfNotFound(error);
+        throw error;
+      }
+    });
+  }, [enqueue, queryClient, refreshIfNotFound, service]);
+
   return useMemo<SessionCommandQueue>(
     () => ({
       setWeight: (setId, weight) =>
@@ -107,7 +122,8 @@ export function useSessionCommandQueue(): SessionCommandQueue {
       removeExercise: (sessionExerciseId) =>
         runActive((gym) => gym.removeSessionExercise(sessionExerciseId)),
       finish,
+      cancel,
     }),
-    [finish, runActive],
+    [cancel, finish, runActive],
   );
 }

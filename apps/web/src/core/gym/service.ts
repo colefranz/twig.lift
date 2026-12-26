@@ -82,6 +82,7 @@ export interface GymService {
   addSessionExercise(exerciseId: string): Promise<WorkoutSession>;
   removeSessionExercise(sessionExerciseId: string): Promise<WorkoutSession>;
   finishSession(): Promise<WorkoutSession>;
+  cancelSession(): Promise<WorkoutSession>;
 
   listCompletedSessions(): Promise<WorkoutSession[]>;
   getLastPerformance(
@@ -427,6 +428,22 @@ export function createGymService(storage: Storage): GymService {
     async finishSession() {
       return mutateActiveSession((session) =>
         transitions.finishSession(session, clock),
+      );
+    },
+
+    async cancelSession() {
+      return withGymValidation(() =>
+        storage.gym.workoutSessions.write(async (sessions) => {
+          const active = await readActiveSession(sessions);
+          if (!active) {
+            throw new GymNotFoundError(
+              'No active workout session.',
+              'active-session',
+            );
+          }
+          await sessions.delete(active.id);
+          return active;
+        }),
       );
     },
 

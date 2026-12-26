@@ -183,6 +183,27 @@ test('shows the resume banner, ordered templates, and resolves start conflicts',
   ).toContainText('Pull Day');
 });
 
+test('cancels the active session from the resume banner', async ({ page }) => {
+  await openAsUser(page);
+  await importSnapshot(page, buildSnapshot());
+
+  const banner = page.getByRole('region', { name: 'Active workout' });
+  await banner.getByRole('button', { name: 'Cancel' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Cancel this workout?');
+  await dialog.getByRole('button', { name: 'Cancel workout' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole('region', { name: 'Active workout' }),
+  ).toHaveCount(0);
+
+  await page.reload();
+  await expect(
+    page.getByRole('region', { name: 'Active workout' }),
+  ).toHaveCount(0);
+});
+
 test('starts a template directly when no session is active', async ({
   page,
 }) => {

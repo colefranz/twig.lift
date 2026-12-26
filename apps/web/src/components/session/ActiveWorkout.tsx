@@ -33,6 +33,7 @@ import { useStorageState } from '../../lib/storage/storage-context';
 import { ArrowBackIcon } from '../AppIcons';
 import { ExerciseCombobox } from '../exercises/ExerciseCombobox';
 import { ScreenToolbar } from '../ScreenToolbar';
+import { CancelWorkoutDialog } from './CancelWorkoutDialog';
 import { SessionExerciseCard } from './SessionExerciseCard';
 
 function BackLink() {
@@ -141,15 +142,15 @@ function commandErrorMessage(error: unknown, fallback: string): string {
 interface ActiveWorkoutSessionProps {
   readonly session: WorkoutSession;
   readonly exercises: readonly ExerciseRecord[];
-  readonly finishing: boolean;
-  readonly onFinishingChange: (finishing: boolean) => void;
+  readonly ending: boolean;
+  readonly onEndingChange: (ending: boolean) => void;
 }
 
 function ActiveWorkoutSession({
   session,
   exercises,
-  finishing,
-  onFinishingChange,
+  ending,
+  onEndingChange,
 }: ActiveWorkoutSessionProps) {
   const router = useRouter();
   const queue = useSessionCommandQueue();
@@ -161,6 +162,7 @@ function ActiveWorkoutSession({
     () => new Set(session.exercises[0] ? [session.exercises[0].id] : []),
   );
   const [actionError, setActionError] = useState<string | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [removeExerciseTarget, setRemoveExerciseTarget] = useState<{
     readonly id: string;
     readonly name: string;
@@ -169,12 +171,13 @@ function ActiveWorkoutSession({
   const removeExerciseDescriptionId = useId();
   const [structuralPending, setStructuralPending] = useState(false);
   const finishRequestedRef = useRef(false);
+  const cancelRequestedRef = useRef(false);
   const structuralPendingRef = useRef(false);
-  const finishingRef = useRef(finishing);
+  const endingRef = useRef(ending);
   const sessionRef = useRef(session);
   useEffect(() => {
-    finishingRef.current = finishing;
-  }, [finishing]);
+    endingRef.current = ending;
+  }, [ending]);
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
@@ -204,7 +207,7 @@ function ActiveWorkoutSession({
     [session.exercises],
   );
 
-  const structuralDisabled = finishing || structuralPending;
+  const structuralDisabled = ending || structuralPending;
 
   const runCommand = (
     command: Promise<WorkoutSession>,
@@ -272,8 +275,8 @@ function ActiveWorkoutSession({
     setId: string,
     weight: number | null,
   ): Promise<void> | void => {
-    if (finishing) {
-      return Promise.reject(new Error('This workout is being finished.'));
+    if (ending) {
+      return Promise.reject(new Error('This workout is ending.'));
     }
     return runCommand(
       queue.setWeight(setId, weight),
@@ -285,8 +288,8 @@ function ActiveWorkoutSession({
     setId: string,
     reps: number | null,
   ): Promise<void> | void => {
-    if (finishing) {
-      return Promise.reject(new Error('This workout is being finished.'));
+    if (ending) {
+      return Promise.reject(new Error('This workout is ending.'));
     }
     return runCommand(queue.setReps(setId, reps), 'Could not update this set.');
   };
@@ -330,15 +333,12 @@ function ActiveWorkoutSession({
     }
     const { id } = removeExerciseTarget;
     setRemoveExerciseTarget(null);
-    runStructural(
-      queue.removeExercise(id),
-      'Could not remove this exercise.',
-    );
+    runStructural(queue.removeExercise(id), 'Could not remove this exercise.');
   };
 
   const handleAddExercise = async (exercise: ExerciseRecord) => {
-    if (finishingRef.current) {
-      setActionError('This workout is being finished.');
+    if (endingRef.current) {
+      setActionError('This workout is ending.');
       return;
     }
     const existingEntry = sessionRef.current.exercises.find(
@@ -381,23 +381,62 @@ function ActiveWorkoutSession({
   };
 
   const handleFinish = () => {
-    if (finishing || finishRequestedRef.current) {
+    if (ending || finishRequestedRef.current || cancelRequestedRef.current) {
       return;
     }
     finishRequestedRef.current = true;
     setActionError(null);
-    onFinishingChange(true);
+    onEndingChange(true);
     void (async () => {
       try {
         await queue.finish();
         router.replace('/home');
         finishRequestedRef.current = false;
-        onFinishingChange(false);
+        onEndingChange(false);
       } catch (error: unknown) {
         finishRequestedRef.current = false;
-        onFinishingChange(false);
+        onEndingChange(false);
         setActionError(
           commandErrorMessage(error, 'Could not finish this workout.'),
+        );
+      }
+    })();
+  };
+
+  const handleRequestCancel = () => {
+    if (ending || finishRequestedRef.current || cancelRequestedRef.current) {
+      return;
+    }
+    setActionError(null);
+    setCancelOpen(true);
+  };
+
+  const handleCloseCancel = () => {
+    if (cancelRequestedRef.current) {
+      return;
+    }
+    setCancelOpen(false);
+  };
+
+  const handleConfirmCancel = () => {
+    if (ending || finishRequestedRef.current || cancelRequestedRef.current) {
+      return;
+    }
+    cancelRequestedRef.current = true;
+    setCancelOpen(false);
+    setActionError(null);
+    onEndingChange(true);
+    void (async () => {
+      try {
+        await queue.cancel();
+        router.replace('/home');
+        cancelRequestedRef.current = false;
+        onEndingChange(false);
+      } catch (error: unknown) {
+        cancelRequestedRef.current = false;
+        onEndingChange(false);
+        setActionError(
+          commandErrorMessage(error, 'Could not cancel this workout.'),
         );
       }
     })();
@@ -409,14 +448,25 @@ function ActiveWorkoutSession({
         leading={<BackLink />}
         title={session.name}
         actions={
-          <Button
-            variant="contained"
-            size="small"
-            onClick={handleFinish}
-            disabled={finishing}
-          >
-            Finish
-          </Button>
+          <>
+            <Button
+              variant="outlined"
+              color="error"
+              size="small"
+              onClick={handleRequestCancel}
+              disabled={ending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="contained"
+              size="small"
+              onClick={handleFinish}
+              disabled={ending}
+            >
+              Finish
+            </Button>
+          </>
         }
       />
       <Container maxWidth="sm" sx={{ py: 3 }}>
@@ -431,7 +481,7 @@ function ActiveWorkoutSession({
                 exerciseEntry={exerciseEntry}
                 exerciseName={exerciseName}
                 expanded={expandedIds.has(exerciseEntry.id)}
-                inputDisabled={finishing}
+                inputDisabled={ending}
                 structuralDisabled={structuralDisabled}
                 onToggle={() => handleToggle(exerciseEntry.id)}
                 onRemove={() =>
@@ -457,6 +507,12 @@ function ActiveWorkoutSession({
           </Box>
         </Stack>
       </Container>
+      <CancelWorkoutDialog
+        open={cancelOpen}
+        pending={ending}
+        onClose={handleCloseCancel}
+        onConfirm={handleConfirmCancel}
+      />
       <Dialog
         open={removeExerciseTarget !== null}
         onClose={handleCancelRemoveExercise}
@@ -499,7 +555,7 @@ export function ActiveWorkout() {
   const storageState = useStorageState();
   const activeQuery = useActiveSession();
   const exercisesQuery = useExercises();
-  const [finishing, setFinishing] = useState(false);
+  const [ending, setEnding] = useState(false);
 
   if (storageState.status === 'loading') {
     return (
@@ -550,7 +606,7 @@ export function ActiveWorkout() {
   if (!activeSession) {
     return (
       <ActiveStateScreen>
-        {finishing ? <ActiveLoadingState /> : <ActiveEmptyState />}
+        {ending ? <ActiveLoadingState /> : <ActiveEmptyState />}
       </ActiveStateScreen>
     );
   }
@@ -560,8 +616,8 @@ export function ActiveWorkout() {
       key={activeSession.id}
       session={activeSession}
       exercises={exercisesQuery.data ?? []}
-      finishing={finishing}
-      onFinishingChange={setFinishing}
+      ending={ending}
+      onEndingChange={setEnding}
     />
   );
 }

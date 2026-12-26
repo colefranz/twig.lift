@@ -388,7 +388,9 @@ test('orders drops under their parent, deletes drops, and cascades working set d
   await expect(setInput(page, 'Bench Press set 3 weight')).toHaveCount(0);
   await expect(setInput(page, 'Bench Press set 2 weight')).toHaveValue('');
   await expect(button(page, 'Remove Bench Press set 2')).toBeDisabled();
-  await expect(button(page, 'Add drop set to Bench Press set 2')).toBeDisabled();
+  await expect(
+    button(page, 'Add drop set to Bench Press set 2'),
+  ).toBeDisabled();
 });
 
 test('keeps session exercise changes local and preserves them across Back and Resume', async ({
@@ -634,4 +636,26 @@ test('finishes once after a blur commit when Finish is double-clicked', async ({
     reps: null,
     parentSetId: null,
   });
+});
+
+test('cancels the active workout after confirmation', async ({ page }) => {
+  await openActive(page, buildSnapshot());
+  await expectActiveHeading(page, 'Push Day');
+
+  await setInput(page, 'Bench Press set 1 weight').fill('135');
+  await button(page, 'Cancel').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Cancel this workout?');
+  await dialog.getByRole('button', { name: 'Keep going' }).click();
+  await expect(dialog).toBeHidden();
+  await expectActiveHeading(page, 'Push Day');
+
+  await button(page, 'Cancel').click();
+  await dialog.getByRole('button', { name: 'Cancel workout' }).click();
+  await expect(page).toHaveURL(/\/home\/?$/);
+  await expect(
+    page.getByRole('region', { name: 'Active workout' }),
+  ).toHaveCount(0);
+  expect(await readSessions(page)).toEqual([]);
 });

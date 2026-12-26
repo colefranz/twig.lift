@@ -19,7 +19,10 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
-import { ActiveSessionExistsError } from '../../core/gym/errors';
+import {
+  ActiveSessionExistsError,
+  GymNotFoundError,
+} from '../../core/gym/errors';
 import {
   useSoftDeleteTemplate,
   useStartSession,
@@ -28,9 +31,11 @@ import {
   useActiveSession,
   useWorkoutTemplates,
 } from '../../hooks/useGymQueries';
+import { useSessionCommandQueue } from '../../hooks/useSessionCommandQueue';
 import { formatRelativeTime } from '../../lib/relative-time';
 import { useStorageState } from '../../lib/storage/storage-context';
 import { ScreenToolbar } from '../ScreenToolbar';
+import { CancelWorkoutDialog } from '../session/CancelWorkoutDialog';
 import { WorkoutCard } from './WorkoutCard';
 
 type TemplateState = WorkoutTemplate | null;
@@ -71,13 +76,18 @@ function RecoverableError({ message, onRetry }: RecoverableErrorProps) {
   );
 }
 
-function ResumeBanner({ session }: { readonly session: WorkoutSession }) {
+interface ResumeBannerProps {
+  readonly session: WorkoutSession;
+  readonly onCancel: () => void;
+}
+
+function ResumeBanner({ session, onCancel }: ResumeBannerProps) {
   return (
     <Box component="section" aria-label="Active workout">
       <Card variant="outlined" sx={{ borderColor: 'primary.main' }}>
         <CardContent>
-          <Stack direction="row" sx={{ alignItems: 'center', gap: 2 }}>
-            <Box sx={{ flexGrow: 1 }}>
+          <Stack direction="row" sx={{ alignItems: 'end', gap: 2 }}>
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Typography variant="overline" color="primary">
                 In progress
               </Typography>
@@ -88,14 +98,24 @@ function ResumeBanner({ session }: { readonly session: WorkoutSession }) {
                 Started {formatRelativeTime(session.startedAt, new Date())}
               </Typography>
             </Box>
-            <Button
-              component={Link}
-              href="/active"
-              variant="contained"
-              size="small"
-            >
-              Resume
-            </Button>
+            <Stack direction="row" sx={{ gap: 1, flexShrink: 0 }}>
+              <Button
+                component={Link}
+                href="/active"
+                variant="contained"
+                size="small"
+              >
+                Resume
+              </Button>
+              <Button
+                variant="outlined"
+                color="error"
+                size="small"
+                onClick={onCancel}
+              >
+                Cancel
+              </Button>
+            </Stack>
           </Stack>
         </CardContent>
       </Card>
@@ -151,12 +171,15 @@ export function WorkoutHome() {
   const templatesQuery = useWorkoutTemplates();
   const startSession = useStartSession();
   const softDeleteTemplate = useSoftDeleteTemplate();
+  const sessionQueue = useSessionCommandQueue();
   const conflictTitleId = useId();
   const deleteTitleId = useId();
   const [startTarget, setStartTarget] = useState<TemplateState>(null);
   const [conflictOpen, setConflictOpen] = useState(false);
   const [conflictError, setConflictError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TemplateState>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelPending, setCancelPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const activeSession = activeQuery.data ?? null;
@@ -224,6 +247,42 @@ export function WorkoutHome() {
     );
   };
 
+  const handleRequestCancel = () => {
+    setActionError(null);
+    setCancelOpen(true);
+  };
+
+  const handleCloseCancel = () => {
+    if (cancelPending) {
+      return;
+    }
+    setCancelOpen(false);
+  };
+
+  const handleConfirmCancel = () => {
+    if (cancelPending) {
+      return;
+    }
+    setCancelPending(true);
+    setActionError(null);
+    sessionQueue
+      .cancel()
+      .then(() => {
+        setCancelOpen(false);
+      })
+      .catch((error: unknown) => {
+        setCancelOpen(false);
+        setActionError(
+          error instanceof GymNotFoundError
+            ? 'This workout is no longer active.'
+            : 'Could not cancel this workout.',
+        );
+      })
+      .finally(() => {
+        setCancelPending(false);
+      });
+  };
+
   const handleRequestDelete = (template: WorkoutTemplate) => {
     setActionError(null);
     setDeleteTarget(template);
@@ -289,7 +348,10 @@ export function WorkoutHome() {
             {!isQueryPending && !isQueryError ? (
               <>
                 {activeSession ? (
-                  <ResumeBanner session={activeSession} />
+                  <ResumeBanner
+                    session={activeSession}
+                    onCancel={handleRequestCancel}
+                  />
                 ) : null}
                 {actionError ? (
                   <Alert severity="error">{actionError}</Alert>
@@ -346,6 +408,12 @@ export function WorkoutHome() {
           </Button>
         </DialogActions>
       </Dialog>
+      <CancelWorkoutDialog
+        open={cancelOpen}
+        pending={cancelPending}
+        onClose={handleCloseCancel}
+        onConfirm={handleConfirmCancel}
+      />
       <Dialog
         open={deleteTarget !== null}
         onClose={handleCancelDelete}
