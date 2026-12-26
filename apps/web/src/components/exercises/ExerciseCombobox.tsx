@@ -1,13 +1,21 @@
 'use client';
 
 import type { ExerciseRecord } from '@branz/contracts';
-import { Autocomplete, Box, Chip, TextField } from '@mui/material';
+import {
+  Autocomplete,
+  Box,
+  Chip,
+  InputAdornment,
+  TextField,
+} from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { useMemo, useState, type SyntheticEvent } from 'react';
 import {
   buildExerciseOptions,
   isExerciseOptionDisabled,
   type ExerciseOption,
 } from '../../core/gym/exercise-options';
+import { AddIcon } from '../AppIcons';
 
 export interface ExerciseComboboxProps {
   readonly label: string;
@@ -133,6 +141,37 @@ export function ExerciseCombobox({
           placeholder={placeholder}
           error={Boolean(helperText)}
           helperText={helperText}
+          slotProps={{
+            ...params.slotProps,
+            input: {
+              ...params.slotProps.input,
+              startAdornment: (
+                <>
+                  <InputAdornment
+                    position="start"
+                    sx={{ color: 'primary.main' }}
+                  >
+                    <AddIcon fontSize="small" />
+                  </InputAdornment>
+                  {params.slotProps.input.startAdornment}
+                </>
+              ),
+            },
+          }}
+          sx={{
+            '& .MuiOutlinedInput-root': {
+              backgroundColor: (theme) =>
+                alpha(theme.palette.primary.main, 0.06),
+              '& .MuiOutlinedInput-notchedOutline': {
+                borderStyle: 'dashed',
+                borderColor: (theme) =>
+                  alpha(theme.palette.primary.main, 0.5),
+              },
+              '&:hover .MuiOutlinedInput-notchedOutline': {
+                borderColor: 'primary.main',
+              },
+            },
+          }}
         />
       )}
     />

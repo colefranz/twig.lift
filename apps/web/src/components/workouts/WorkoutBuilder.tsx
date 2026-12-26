@@ -528,29 +528,6 @@ function WorkoutBuilderForm({ template, exercises }: WorkoutBuilderFormProps) {
             helperText={nameHelperText}
             slotProps={{ htmlInput: { maxLength: RECORD_NAME_MAX_LENGTH } }}
           />
-          <Stack spacing={1}>
-            <ExerciseCombobox
-              label="Add Exercise"
-              exercises={mergedExercises}
-              selectedExerciseIds={draft.exerciseIds}
-              onSelectExercise={handleSelectExercise}
-              onCreateExercise={handleCreateExercise}
-            />
-            <Box
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-              sx={{
-                minHeight: 20,
-                typography: 'body2',
-                color: 'text.secondary',
-              }}
-            >
-              {announcement ? (
-                <span key={announcement.id}>{announcement.message}</span>
-              ) : null}
-            </Box>
-          </Stack>
           <Stack spacing={1.5}>
             <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
               <Typography component="h2" variant="subtitle1">
@@ -604,7 +581,7 @@ function WorkoutBuilderForm({ template, exercises }: WorkoutBuilderFormProps) {
                           gap: 1.5,
                           px: 1.5,
                           py: 1,
-                          borderRadius: 2,
+                          borderRadius: '16px',
                           border: 1,
                           borderColor: 'divider',
                           backgroundColor: 'background.paper',
@@ -636,6 +613,30 @@ function WorkoutBuilderForm({ template, exercises }: WorkoutBuilderFormProps) {
                 })}
               </Box>
             )}
+            <Box>
+              <ExerciseCombobox
+                label="Add Exercise"
+                exercises={mergedExercises}
+                selectedExerciseIds={draft.exerciseIds}
+                onSelectExercise={handleSelectExercise}
+                onCreateExercise={handleCreateExercise}
+              />
+              <Box
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                sx={{
+                  minHeight: 20,
+                  mt: 0.5,
+                  typography: 'body2',
+                  color: 'text.secondary',
+                }}
+              >
+                {announcement ? (
+                  <span key={announcement.id}>{announcement.message}</span>
+                ) : null}
+              </Box>
+            </Box>
           </Stack>
           {saveError ? <Alert severity="error">{saveError}</Alert> : null}
         </Stack>

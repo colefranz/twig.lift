@@ -28,10 +28,17 @@ import {
   SAFE_AREA_RIGHT,
   SAFE_AREA_TOP,
 } from '../lib/safe-area';
-import { AccountIcon, HomeIcon, LogoutIcon, SettingsIcon } from './AppIcons';
+import {
+  AccountIcon,
+  CalendarIcon,
+  HomeIcon,
+  LogoutIcon,
+  SettingsIcon,
+} from './AppIcons';
 
 const NAV_ITEMS = [
   { href: '/home', label: 'Home', icon: <HomeIcon /> },
+  { href: '/calendar', label: 'Calendar', icon: <CalendarIcon /> },
   { href: '/account', label: 'Account', icon: <AccountIcon /> },
 ] as const;
 
