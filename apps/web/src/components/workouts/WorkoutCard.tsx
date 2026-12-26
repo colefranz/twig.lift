@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import Link from 'next/link';
 import { useId, useState } from 'react';
+import { formatExerciseCount } from '../../lib/format-exercise-count';
 import { MoreIcon } from '../AppIcons';
 
 export interface WorkoutCardProps {
@@ -21,10 +22,6 @@ export interface WorkoutCardProps {
   readonly startDisabled?: boolean;
   readonly onStart: (template: WorkoutTemplate) => void;
   readonly onDelete: (template: WorkoutTemplate) => void;
-}
-
-function formatExerciseCount(count: number): string {
-  return `${count} ${count === 1 ? 'exercise' : 'exercises'}`;
 }
 
 export function WorkoutCard({

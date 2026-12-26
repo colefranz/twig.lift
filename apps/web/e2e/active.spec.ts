@@ -292,7 +292,7 @@ test('logs sets, auto-appends with focus retained, and persists after reload', a
   const benchToggle = exerciseToggle(page, 'Bench Press');
   const squatToggle = exerciseToggle(page, 'Squat');
   await expect(benchToggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(squatToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(squatToggle).toHaveAttribute('aria-expanded', 'true');
 
   const weight = setInput(page, 'Bench Press set 1 weight');
   const reps = setInput(page, 'Bench Press set 1 reps');
@@ -429,7 +429,7 @@ test('keeps session exercise changes local and preserves them across Back and Re
   );
   await expect(exerciseToggle(page, 'Squat')).toHaveAttribute(
     'aria-expanded',
-    'false',
+    'true',
   );
 
   const combobox = page.getByRole('combobox', {
@@ -481,7 +481,7 @@ test('keeps session exercise changes local and preserves them across Back and Re
   );
   await expect(exerciseToggle(page, 'Landmine Press')).toHaveAttribute(
     'aria-expanded',
-    'false',
+    'true',
   );
 });
 

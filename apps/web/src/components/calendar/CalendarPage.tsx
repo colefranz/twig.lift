@@ -4,17 +4,27 @@ import {
   Alert,
   Box,
   Button,
-  ButtonBase,
   Card,
   Container,
+  IconButton,
   Stack,
   Typography,
 } from '@mui/material';
-import Link from 'next/link';
-import { formatSessionDate } from '../../lib/format-date';
-import { useStorageState } from '../../lib/storage/storage-context';
+import { useMemo, useState } from 'react';
+import {
+  buildMonthGrid,
+  dayKeyFromDate,
+  formatMonthLabel,
+  groupSessionsByDay,
+  shiftMonth,
+  type MonthCursor,
+} from '../../core/gym';
 import { useCompletedSessions } from '../../hooks/useGymQueries';
+import { useStorageState } from '../../lib/storage/storage-context';
+import { ChevronLeftIcon, ChevronRightIcon } from '../AppIcons';
 import { ScreenToolbar } from '../ScreenToolbar';
+import { CalendarMonthGrid } from './CalendarMonthGrid';
+import { SessionPickerDialog } from './SessionPickerDialog';
 
 function LoadingState() {
   return (
@@ -44,24 +54,71 @@ function EmptyState() {
   );
 }
 
-function exerciseCountLabel(count: number): string {
-  return `${count} ${count === 1 ? 'exercise' : 'exercises'}`;
-}
-
 export function CalendarPage() {
   const storageState = useStorageState();
   const sessionsQuery = useCompletedSessions();
-  const sessions = sessionsQuery.data ?? [];
+  const [today] = useState(() => new Date());
+  const todayKey = dayKeyFromDate(today);
+  const [cursor, setCursor] = useState<MonthCursor>(() => ({
+    year: today.getFullYear(),
+    monthIndex: today.getMonth(),
+  }));
+  const [pickerDayKey, setPickerDayKey] = useState<string | null>(null);
+  const sessionsByDay = useMemo(
+    () => groupSessionsByDay(sessionsQuery.data ?? []),
+    [sessionsQuery.data],
+  );
+  const grid = useMemo(
+    () => buildMonthGrid(cursor.year, cursor.monthIndex),
+    [cursor],
+  );
 
   const loading =
     storageState.status === 'loading' ||
     (storageState.status === 'ready' &&
       sessionsQuery.isPending &&
       !sessionsQuery.isError);
+  const pickerOpen = pickerDayKey !== null && sessionsByDay.has(pickerDayKey);
+
+  const showPreviousMonth = () => {
+    setCursor(shiftMonth(cursor, -1));
+  };
+
+  const showNextMonth = () => {
+    setCursor(shiftMonth(cursor, 1));
+  };
+
+  const handleSelectDay = (dayKey: string) => {
+    setPickerDayKey(dayKey);
+  };
+
+  const closePicker = () => {
+    setPickerDayKey(null);
+  };
 
   return (
     <>
-      <ScreenToolbar title="Calendar" />
+      <ScreenToolbar
+        leading={
+          <IconButton
+            aria-label="Previous month"
+            onClick={showPreviousMonth}
+            sx={{ minWidth: 44, minHeight: 44 }}
+          >
+            <ChevronLeftIcon fontSize="small" />
+          </IconButton>
+        }
+        title={formatMonthLabel(cursor.year, cursor.monthIndex)}
+        actions={
+          <IconButton
+            aria-label="Next month"
+            onClick={showNextMonth}
+            sx={{ minWidth: 44, minHeight: 44 }}
+          >
+            <ChevronRightIcon fontSize="small" />
+          </IconButton>
+        }
+      />
       <Container maxWidth="sm" sx={{ py: 3 }}>
         {storageState.status === 'error' ? (
           <Stack spacing={2}>
@@ -99,66 +156,26 @@ export function CalendarPage() {
         {storageState.status === 'ready' &&
         !loading &&
         !sessionsQuery.isError ? (
-          sessions.length === 0 ? (
-            <EmptyState />
-          ) : (
-            <Stack
-              component="ul"
-              spacing={1.5}
-              sx={{ listStyle: 'none', m: 0, p: 0 }}
-            >
-              {sessions.map((session) => (
-                <Box component="li" key={session.id}>
-                  <Card variant="outlined">
-                    <ButtonBase
-                      component={Link}
-                      href={`/calendar/session?id=${encodeURIComponent(session.id)}`}
-                      sx={{
-                        display: 'flex',
-                        width: '100%',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 2,
-                        px: 2,
-                        py: 1.5,
-                        textAlign: 'left',
-                      }}
-                    >
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography
-                          component="span"
-                          variant="subtitle1"
-                          sx={{ display: 'block' }}
-                        >
-                          {session.name}
-                        </Typography>
-                        <Typography
-                          component="span"
-                          variant="body2"
-                          color="text.secondary"
-                          sx={{ display: 'block' }}
-                        >
-                          {formatSessionDate(
-                            session.completedAt ?? session.startedAt,
-                          )}
-                        </Typography>
-                      </Box>
-                      <Typography
-                        component="span"
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{ flexShrink: 0 }}
-                      >
-                        {exerciseCountLabel(session.exercises.length)}
-                      </Typography>
-                    </ButtonBase>
-                  </Card>
-                </Box>
-              ))}
-            </Stack>
-          )
+          <Stack spacing={2}>
+            <CalendarMonthGrid
+              cursor={cursor}
+              grid={grid}
+              sessionsByDay={sessionsByDay}
+              todayKey={todayKey}
+              activeDayKey={pickerDayKey}
+              onSelectDay={handleSelectDay}
+            />
+            {!sessionsQuery.data?.length ? <EmptyState /> : null}
+          </Stack>
         ) : null}
       </Container>
+      {pickerOpen && pickerDayKey !== null ? (
+        <SessionPickerDialog
+          dayKey={pickerDayKey}
+          sessions={sessionsByDay.get(pickerDayKey) ?? []}
+          onClose={closePicker}
+        />
+      ) : null}
     </>
   );
 }

@@ -17,6 +17,7 @@ const importedSnapshot = {
       name: 'Imported Curl',
       nameKey: 'imported curl',
       isCustom: true,
+      trackingType: 'weight_reps',
       createdAt: '2020-01-01T00:00:00.000Z',
       updatedAt: '2020-01-01T00:00:00.000Z',
     },
@@ -52,11 +53,13 @@ const importedSnapshot = {
         {
           id: '44444444-4444-4444-8444-444444444444',
           exerciseId: IMPORTED_EXERCISE_ID,
+          trackingType: 'weight_reps',
           sets: [
             {
               id: '55555555-5555-4555-8555-555555555555',
               weight: null,
               reps: null,
+              duration: null,
               parentSetId: null,
             },
           ],
