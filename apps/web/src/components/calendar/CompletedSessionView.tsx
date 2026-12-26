@@ -18,6 +18,7 @@ import { useStorageState } from '../../lib/storage/storage-context';
 import { ArrowBackIcon } from '../AppIcons';
 import { ScreenToolbar } from '../ScreenToolbar';
 import { SessionExerciseCard } from '../session/SessionExerciseCard';
+import { TrackingSetRow } from '../session/TrackingSetRow';
 
 function BackLink() {
   return (
@@ -102,20 +103,30 @@ function SessionDetail({ session, exercises }: SessionDetailProps) {
           {session.exercises.map((exerciseEntry) => {
             const exercise = exerciseById.get(exerciseEntry.exerciseId);
             const exerciseName = exercise?.name ?? 'Unknown exercise';
+            const trackingType = exerciseEntry.trackingType;
             return (
               <SessionExerciseCard
                 key={exerciseEntry.id}
                 exerciseEntry={exerciseEntry}
                 exerciseName={exerciseName}
                 expanded={expandedIds.has(exerciseEntry.id)}
-                inputDisabled
                 structuralDisabled
                 onToggle={() => handleToggle(exerciseEntry.id)}
                 onRemove={() => {}}
-                onSetWeight={() => {}}
-                onSetReps={() => {}}
-                onAddDrop={() => {}}
-                onRemoveSet={() => {}}
+                renderSetRow={(description) => (
+                  <TrackingSetRow
+                    trackingType={trackingType}
+                    description={description}
+                    exerciseName={exerciseName}
+                    inputDisabled
+                    actionsDisabled
+                    onWeightCommit={() => {}}
+                    onRepsCommit={() => {}}
+                    onDurationCommit={() => {}}
+                    onAddDrop={() => {}}
+                    onRemove={() => {}}
+                  />
+                )}
               />
             );
           })}

@@ -8,8 +8,8 @@ import {
   type AppDatabaseOptions,
 } from './database';
 import { createIndexedDbStorage, createStorageFromDatabase } from './storage';
-import { V1_GYM_FIXTURE } from './v1-fixture';
-import { V2_ACCOUNT_FIXTURE } from './v2-fixture';
+import { GYM_FIXTURE } from './fixtures';
+import { ACCOUNT_FIXTURE } from './fixtures';
 
 const cleanups: Array<() => Promise<void>> = [];
 
@@ -61,16 +61,16 @@ function deferred() {
   return { promise, resolve };
 }
 
-const customExercise = V1_GYM_FIXTURE.exercises[0]!;
-const builtInExercise = V1_GYM_FIXTURE.exercises[1]!;
-const liveTemplate = V1_GYM_FIXTURE.workoutTemplates[0]!;
-const deletedTemplate = V1_GYM_FIXTURE.workoutTemplates[1]!;
-const activeSession = V1_GYM_FIXTURE.workoutSessions[0]!;
-const completedSession = V1_GYM_FIXTURE.workoutSessions[1]!;
+const customExercise = GYM_FIXTURE.exercises[0]!;
+const builtInExercise = GYM_FIXTURE.exercises[1]!;
+const liveTemplate = GYM_FIXTURE.workoutTemplates[0]!;
+const deletedTemplate = GYM_FIXTURE.workoutTemplates[1]!;
+const activeSession = GYM_FIXTURE.workoutSessions[0]!;
+const completedSession = GYM_FIXTURE.workoutSessions[1]!;
 
 async function writeGymFixture(
   storage: Storage,
-  contents: SnapshotContents = V1_GYM_FIXTURE,
+  contents: SnapshotContents = GYM_FIXTURE,
 ): Promise<void> {
   await storage.gym.write(async (writer) => {
     for (const exercise of contents.exercises) {
@@ -122,13 +122,13 @@ describe('indexed-db storage', () => {
       byStarted: await reader.workoutSessions.listByStarted(),
     }));
 
-    expect(result.exercises).toEqual(V1_GYM_FIXTURE.exercises);
+    expect(result.exercises).toEqual(GYM_FIXTURE.exercises);
     expect(result.custom).toEqual(customExercise);
     expect(result.byNameKey).toEqual(customExercise);
     expect(result.missing).toBeNull();
-    expect(result.templates).toEqual(V1_GYM_FIXTURE.workoutTemplates);
+    expect(result.templates).toEqual(GYM_FIXTURE.workoutTemplates);
     expect(result.template).toEqual(liveTemplate);
-    expect(result.sessions).toEqual(V1_GYM_FIXTURE.workoutSessions);
+    expect(result.sessions).toEqual(GYM_FIXTURE.workoutSessions);
     expect(result.active).toEqual([activeSession]);
     expect(result.byStarted).toEqual([completedSession, activeSession]);
 
@@ -144,18 +144,18 @@ describe('indexed-db storage', () => {
 
   it('round-trips account records and indexes through the account store', async () => {
     const storage = trackStorage();
-    await storage.account.write((writer) => writer.put(V2_ACCOUNT_FIXTURE));
+    await storage.account.write((writer) => writer.put(ACCOUNT_FIXTURE));
 
     const result = await storage.account.read(async (reader) => ({
       accounts: await reader.list(),
-      byId: await reader.get(V2_ACCOUNT_FIXTURE.id),
-      byNameKey: await reader.getByNameKey(V2_ACCOUNT_FIXTURE.nameKey),
+      byId: await reader.get(ACCOUNT_FIXTURE.id),
+      byNameKey: await reader.getByNameKey(ACCOUNT_FIXTURE.nameKey),
       missing: await reader.get('missing'),
     }));
 
-    expect(result.accounts).toEqual([V2_ACCOUNT_FIXTURE]);
-    expect(result.byId).toEqual(V2_ACCOUNT_FIXTURE);
-    expect(result.byNameKey).toEqual(V2_ACCOUNT_FIXTURE);
+    expect(result.accounts).toEqual([ACCOUNT_FIXTURE]);
+    expect(result.byId).toEqual(ACCOUNT_FIXTURE);
+    expect(result.byNameKey).toEqual(ACCOUNT_FIXTURE);
     expect(result.missing).toBeNull();
   });
 
@@ -170,7 +170,7 @@ describe('indexed-db storage', () => {
     await storage.gym.workoutSessions.write((writer) =>
       writer.put(activeSession),
     );
-    await storage.account.write((writer) => writer.put(V2_ACCOUNT_FIXTURE));
+    await storage.account.write((writer) => writer.put(ACCOUNT_FIXTURE));
 
     expect(events).toEqual([
       { stores: ['exercises'], origin: 'local' },
@@ -316,6 +316,7 @@ describe('indexed-db storage', () => {
       name: 'Clock exercise',
       nameKey: normalizeExerciseName('Clock exercise'),
       isCustom: true,
+      trackingType: 'weight_reps',
       createdAt: storage.clock.nextTimestamp(),
       updatedAt: storage.clock.nextTimestamp(),
     };
@@ -374,7 +375,7 @@ describe('indexed-db storage', () => {
 
   it('excludes accounts from snapshots and preserves them across replacement', async () => {
     const storage = trackStorage();
-    await storage.account.write((writer) => writer.put(V2_ACCOUNT_FIXTURE));
+    await storage.account.write((writer) => writer.put(ACCOUNT_FIXTURE));
     const events = collectWrites(storage);
 
     expect(await storage.snapshot.readAll()).toEqual(EMPTY_CONTENTS);
@@ -390,8 +391,8 @@ describe('indexed-db storage', () => {
       workoutSessions: [completedSession],
     });
     expect(
-      await storage.account.read((reader) => reader.get(V2_ACCOUNT_FIXTURE.id)),
-    ).toEqual(V2_ACCOUNT_FIXTURE);
+      await storage.account.read((reader) => reader.get(ACCOUNT_FIXTURE.id)),
+    ).toEqual(ACCOUNT_FIXTURE);
     expect(events).toEqual([ALL_STORES_EVENT]);
   });
 
@@ -399,7 +400,7 @@ describe('indexed-db storage', () => {
     const storage = trackStorage();
     const events = collectWrites(storage);
 
-    await storage.snapshot.replaceAll({ ...V1_GYM_FIXTURE });
+    await storage.snapshot.replaceAll({ ...GYM_FIXTURE });
     await storage.snapshot.replaceAll(
       {
         exercises: [builtInExercise],

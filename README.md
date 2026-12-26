@@ -31,7 +31,7 @@ Install with `npm ci`. The `@branz/contracts` `prepare` script builds its `dist`
 - `/active` logs the active session: working sets, drops, and exercise changes.
 - `/account` renames the account, manages backup/restore and transfer codes, shows install guidance, and signs out.
 - Signed-in routes gate on the active identity; signed-out users are redirected to `/`.
-- IndexedDB database `twig-lift-db` version 2 stores `accounts`, `exercises`, `workoutTemplates`, and `workoutSessions`.
+- IndexedDB database `twig-lift-db` version 1 stores `accounts`, `exercises`, `workoutTemplates`, and `workoutSessions`.
 - Account records live in IndexedDB with a unique `byNameKey` index; exercises also have a unique `byNameKey` index.
 - The built-in exercise catalog is seeded at storage readiness and seeding is idempotent.
 - The active account name is a `localStorage` pointer at `twig-lift.account.v1`; all device keys use the `twig-lift.` namespace (for example `twig-lift.settings.v1` and the onboarding keys).

@@ -1,6 +1,10 @@
 'use client';
 
-import type { WorkoutSession } from '@branz/contracts';
+import type {
+  ExerciseRecord,
+  TrackingType,
+  WorkoutSession,
+} from '@branz/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import type { GymService } from '../core/gym';
@@ -12,6 +16,11 @@ import { useGymService } from './useGymQueries';
 export interface SessionCommandQueue {
   setWeight(setId: string, weight: number | null): Promise<WorkoutSession>;
   setReps(setId: string, reps: number | null): Promise<WorkoutSession>;
+  setDuration(setId: string, duration: number | null): Promise<WorkoutSession>;
+  setTrackingType(
+    exerciseId: string,
+    trackingType: TrackingType,
+  ): Promise<ExerciseRecord>;
   addDropSet(parentSetId: string): Promise<WorkoutSession>;
   removeSet(setId: string): Promise<WorkoutSession>;
   addExercise(exerciseId: string): Promise<WorkoutSession>;
@@ -75,6 +84,30 @@ export function useSessionCommandQueue(): SessionCommandQueue {
     [commitSnapshot, enqueue, refreshIfNotFound, service],
   );
 
+  const setTrackingType = useCallback(
+    (
+      exerciseId: string,
+      trackingType: TrackingType,
+    ): Promise<ExerciseRecord> => {
+      return enqueue(async () => {
+        try {
+          const exercise = await requireService(
+            service,
+          ).setExerciseTrackingType(exerciseId, trackingType);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: gymKeys.exercises }),
+            queryClient.invalidateQueries({ queryKey: gymKeys.activeSession }),
+          ]);
+          return exercise;
+        } catch (error) {
+          refreshIfNotFound(error);
+          throw error;
+        }
+      });
+    },
+    [enqueue, queryClient, refreshIfNotFound, service],
+  );
+
   const finish = useCallback((): Promise<WorkoutSession> => {
     return enqueue(async () => {
       try {
@@ -114,6 +147,9 @@ export function useSessionCommandQueue(): SessionCommandQueue {
         runActive((gym) => gym.setSessionSetWeight(setId, weight)),
       setReps: (setId, reps) =>
         runActive((gym) => gym.setSessionSetReps(setId, reps)),
+      setDuration: (setId, duration) =>
+        runActive((gym) => gym.setSessionSetDuration(setId, duration)),
+      setTrackingType,
       addDropSet: (parentSetId) =>
         runActive((gym) => gym.addDropSet(parentSetId)),
       removeSet: (setId) => runActive((gym) => gym.removeSessionSet(setId)),
@@ -124,6 +160,6 @@ export function useSessionCommandQueue(): SessionCommandQueue {
       finish,
       cancel,
     }),
-    [cancel, finish, runActive],
+    [cancel, finish, runActive, setTrackingType],
   );
 }

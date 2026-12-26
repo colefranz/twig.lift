@@ -7,8 +7,8 @@ import { createSnapshotService } from '../../core/snapshot';
 import type { Storage } from '../../core/storage';
 import { createAppDatabase } from '../../core/storage/indexed-db/database';
 import { createStorageFromDatabase } from '../../core/storage/indexed-db/storage';
-import { V1_GYM_FIXTURE } from '../../core/storage/indexed-db/v1-fixture';
-import { V2_ACCOUNT_FIXTURE } from '../../core/storage/indexed-db/v2-fixture';
+import { GYM_FIXTURE } from '../../core/storage/indexed-db/fixtures';
+import { ACCOUNT_FIXTURE } from '../../core/storage/indexed-db/fixtures';
 import { gymKeys } from './query-keys';
 import {
   invalidatesGymOnSnapshotApplied,
@@ -18,9 +18,9 @@ import {
 
 const cleanups: Array<() => Promise<void>> = [];
 
-const fixtureExercise = V1_GYM_FIXTURE.exercises[0]!;
-const fixtureTemplate = V1_GYM_FIXTURE.workoutTemplates[0]!;
-const fixtureSession = V1_GYM_FIXTURE.workoutSessions[0]!;
+const fixtureExercise = GYM_FIXTURE.exercises[0]!;
+const fixtureTemplate = GYM_FIXTURE.workoutTemplates[0]!;
+const fixtureSession = GYM_FIXTURE.workoutSessions[0]!;
 
 function destroyDatabase(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -55,13 +55,13 @@ function trackQueryClient() {
 
 async function seedFixture(storage: Storage): Promise<void> {
   await storage.gym.write(async (writer) => {
-    for (const exercise of V1_GYM_FIXTURE.exercises) {
+    for (const exercise of GYM_FIXTURE.exercises) {
       await writer.exercises.put(exercise);
     }
-    for (const template of V1_GYM_FIXTURE.workoutTemplates) {
+    for (const template of GYM_FIXTURE.workoutTemplates) {
       await writer.workoutTemplates.put(template);
     }
-    for (const session of V1_GYM_FIXTURE.workoutSessions) {
+    for (const session of GYM_FIXTURE.workoutSessions) {
       await writer.workoutSessions.put(session);
     }
   });
@@ -71,9 +71,9 @@ function makeSnapshot(overrides: Record<string, unknown> = {}) {
   return {
     version: STORAGE_SNAPSHOT_VERSION,
     exportedAt: '2026-12-12T09:00:00.000Z',
-    exercises: [...V1_GYM_FIXTURE.exercises],
-    workoutTemplates: [...V1_GYM_FIXTURE.workoutTemplates],
-    workoutSessions: [...V1_GYM_FIXTURE.workoutSessions],
+    exercises: [...GYM_FIXTURE.exercises],
+    workoutTemplates: [...GYM_FIXTURE.workoutTemplates],
+    workoutSessions: [...GYM_FIXTURE.workoutSessions],
     ...overrides,
   };
 }
@@ -182,7 +182,7 @@ describe('invalidatesGymOnWrite', () => {
     const { queryClient, invalidate } = trackQueryClient();
     invalidatesGymOnWrite(storage, queryClient);
 
-    await storage.account.write((writer) => writer.put(V2_ACCOUNT_FIXTURE));
+    await storage.account.write((writer) => writer.put(ACCOUNT_FIXTURE));
 
     expect(invalidate).not.toHaveBeenCalled();
   });
@@ -241,7 +241,7 @@ describe('invalidatesGymOnSnapshotApplied', () => {
 
     await service.apply(
       makeSnapshot({
-        exercises: [...V1_GYM_FIXTURE.exercises],
+        exercises: [...GYM_FIXTURE.exercises],
         workoutTemplates: [],
         workoutSessions: [],
       }),

@@ -10,6 +10,11 @@ const exerciseIdSchema = z.string().trim().min(1).max(200);
 
 const recordNameSchema = z.string().trim().min(1).max(RECORD_NAME_MAX_LENGTH);
 
+export const TRACKING_TYPES = ['weight_reps', 'reps_only', 'time'] as const;
+export const trackingTypeSchema = z.enum(TRACKING_TYPES);
+export type TrackingType = z.infer<typeof trackingTypeSchema>;
+export const DEFAULT_TRACKING_TYPE: TrackingType = 'weight_reps';
+
 export const exerciseRecordSchema = z
   .object({
     id: exerciseIdSchema,
@@ -19,6 +24,7 @@ export const exerciseRecordSchema = z
       .min(1)
       .max(RECORD_NAME_MAX_LENGTH * 2),
     isCustom: z.boolean(),
+    trackingType: trackingTypeSchema.default(DEFAULT_TRACKING_TYPE),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   })
@@ -45,6 +51,7 @@ export const sessionSetSchema = z.object({
   id: z.uuid(),
   weight: z.number().nonnegative().nullable(),
   reps: z.number().int().nonnegative().nullable(),
+  duration: z.number().int().nonnegative().nullable().default(null),
   parentSetId: z.uuid().nullable(),
 });
 export type SessionSet = z.infer<typeof sessionSetSchema>;
@@ -52,9 +59,44 @@ export type SessionSet = z.infer<typeof sessionSetSchema>;
 export const sessionExerciseSchema = z.object({
   id: z.uuid(),
   exerciseId: exerciseIdSchema,
+  trackingType: trackingTypeSchema.default(DEFAULT_TRACKING_TYPE),
   sets: z.array(sessionSetSchema),
 });
 export type SessionExercise = z.infer<typeof sessionExerciseSchema>;
+
+export interface SessionSetMetrics {
+  readonly weight: number | null;
+  readonly reps: number | null;
+  readonly duration?: number | null;
+}
+
+export function isSessionSetFilled(
+  set: SessionSetMetrics,
+  trackingType: TrackingType = DEFAULT_TRACKING_TYPE,
+): boolean {
+  switch (trackingType) {
+    case 'weight_reps':
+      return set.weight != null || set.reps != null;
+    case 'reps_only':
+      return set.reps != null;
+    case 'time':
+      return set.duration != null;
+  }
+}
+
+export function isSessionSetComplete(
+  set: SessionSetMetrics,
+  trackingType: TrackingType = DEFAULT_TRACKING_TYPE,
+): boolean {
+  switch (trackingType) {
+    case 'weight_reps':
+      return set.weight != null && set.reps != null;
+    case 'reps_only':
+      return set.reps != null;
+    case 'time':
+      return set.duration != null;
+  }
+}
 
 export const workoutSessionStatusSchema = z.enum(['active', 'completed']);
 export type WorkoutSessionStatus = z.infer<typeof workoutSessionStatusSchema>;
@@ -77,8 +119,8 @@ export interface GymRecords {
   readonly workoutSessions: readonly WorkoutSession[];
 }
 
-function isEmptySet(set: SessionSet): boolean {
-  return set.weight === null && set.reps === null;
+function isEmptySet(set: SessionSet, trackingType: TrackingType): boolean {
+  return !isSessionSetFilled(set, trackingType);
 }
 
 function duplicateIds<T extends { readonly id: string }>(
@@ -114,6 +156,7 @@ export function sessionInvariantViolations(
   const setIds = new Set<string>();
 
   for (const exercise of session.exercises) {
+    const trackingType = exercise.trackingType ?? DEFAULT_TRACKING_TYPE;
     if (sessionExerciseIds.has(exercise.id)) {
       violations.push(
         `Session ${session.id} repeats exercise entry: ${exercise.id}`,
@@ -161,7 +204,7 @@ export function sessionInvariantViolations(
       if (
         !lastSet ||
         lastSet.parentSetId !== null ||
-        (lastSet.weight !== null && lastSet.reps !== null)
+        isSessionSetComplete(lastSet, trackingType)
       ) {
         violations.push(
           `Active session ${session.id} exercise ${exercise.id} must end with an incomplete working set`,
@@ -171,15 +214,17 @@ export function sessionInvariantViolations(
 
     if (session.status === 'completed') {
       for (const set of exercise.sets) {
-        if (set.parentSetId !== null && isEmptySet(set)) {
+        if (set.parentSetId !== null && isEmptySet(set, trackingType)) {
           violations.push(
             `Completed session ${session.id} has an empty drop set: ${set.id}`,
           );
         }
         if (
           set.parentSetId === null &&
-          isEmptySet(set) &&
-          (dropsByParent.get(set.id) ?? []).every(isEmptySet)
+          isEmptySet(set, trackingType) &&
+          (dropsByParent.get(set.id) ?? []).every((drop) =>
+            isEmptySet(drop, trackingType),
+          )
         ) {
           violations.push(
             `Completed session ${session.id} has an empty working set without drops: ${set.id}`,

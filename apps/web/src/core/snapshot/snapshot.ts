@@ -344,6 +344,7 @@ function pickExercise(exercise: ExerciseRecord): ExerciseRecord {
     name: exercise.name,
     nameKey: exercise.nameKey,
     isCustom: exercise.isCustom,
+    trackingType: exercise.trackingType,
     createdAt: exercise.createdAt,
     updatedAt: exercise.updatedAt,
   };
@@ -365,6 +366,7 @@ function pickSet(set: SessionSet): SessionSet {
     id: set.id,
     weight: set.weight,
     reps: set.reps,
+    duration: set.duration,
     parentSetId: set.parentSetId,
   };
 }
@@ -373,6 +375,7 @@ function pickSessionExercise(exercise: SessionExercise): SessionExercise {
   return {
     id: exercise.id,
     exerciseId: exercise.exerciseId,
+    trackingType: exercise.trackingType,
     sets: exercise.sets.map(pickSet),
   };
 }

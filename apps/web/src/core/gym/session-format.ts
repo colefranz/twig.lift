@@ -1,4 +1,10 @@
-import type { SessionSet } from '@branz/contracts';
+import {
+  DEFAULT_TRACKING_TYPE,
+  isSessionSetComplete,
+  isSessionSetFilled,
+  type SessionSet,
+  type TrackingType,
+} from '@branz/contracts';
 
 export type SessionSetKind = 'working' | 'drop';
 
@@ -26,30 +32,28 @@ export interface DropSetDescription extends SessionSetDescriptionBase {
 
 export type SessionSetDescription = WorkingSetDescription | DropSetDescription;
 
-export type PerformanceSet = Pick<SessionSet, 'weight' | 'reps'>;
-
-function isFilledSet(set: PerformanceSet): boolean {
-  return set.weight !== null || set.reps !== null;
-}
-
-function isCompleteSet(set: PerformanceSet): boolean {
-  return set.weight !== null && set.reps !== null;
-}
+export type PerformanceSet = {
+  readonly weight?: number | null;
+  readonly reps?: number | null;
+  readonly duration?: number | null;
+};
 
 export function describeSessionSets(
   sets: readonly SessionSet[],
+  trackingType: TrackingType = DEFAULT_TRACKING_TYPE,
 ): SessionSetDescription[] {
   const workingNumbers = new Map<string, number>();
   const dropCounts = new Map<string, number>();
   let workingCount = 0;
 
   return sets.map((set, index): SessionSetDescription => {
-    const filled = isFilledSet(set);
+    const filled = isSessionSetFilled(set, trackingType);
     if (set.parentSetId === null) {
       workingCount += 1;
       workingNumbers.set(set.id, workingCount);
       const isTrailingSet = index === sets.length - 1;
-      const isTrailingPlaceholder = isTrailingSet && !isCompleteSet(set);
+      const isTrailingPlaceholder =
+        isTrailingSet && !isSessionSetComplete(set, trackingType);
       return {
         set,
         kind: 'working',
@@ -81,30 +85,45 @@ export function describeSessionSets(
   });
 }
 
-export function countLoggedWorkingSets(sets: readonly SessionSet[]): number {
+export function countLoggedWorkingSets(
+  sets: readonly SessionSet[],
+  trackingType: TrackingType = DEFAULT_TRACKING_TYPE,
+): number {
   let count = 0;
   for (const set of sets) {
-    if (set.parentSetId === null && isFilledSet(set)) {
+    if (set.parentSetId === null && isSessionSetFilled(set, trackingType)) {
       count += 1;
     }
   }
   return count;
 }
 
-export function formatPerformanceSet(set: PerformanceSet): string {
-  if (set.weight === null && set.reps === null) {
-    return '—';
+export function formatPerformanceSet(
+  set: PerformanceSet,
+  trackingType: TrackingType = DEFAULT_TRACKING_TYPE,
+): string {
+  switch (trackingType) {
+    case 'weight_reps': {
+      if (set.weight == null && set.reps == null) {
+        return '—';
+      }
+      const load = set.weight == null ? 'BW' : String(set.weight);
+      const reps = set.reps == null ? '—' : String(set.reps);
+      return `${load}×${reps}`;
+    }
+    case 'reps_only':
+      return set.reps == null ? '—' : `${set.reps} reps`;
+    case 'time':
+      return set.duration == null ? '—' : `${set.duration}s`;
   }
-  const load = set.weight === null ? 'BW' : String(set.weight);
-  const reps = set.reps === null ? '—' : String(set.reps);
-  return `${load}×${reps}`;
 }
 
 export function formatLastPerformance(
   sets: readonly PerformanceSet[] | null | undefined,
+  trackingType: TrackingType = DEFAULT_TRACKING_TYPE,
 ): string | null {
   if (!sets || sets.length === 0) {
     return null;
   }
-  return sets.map(formatPerformanceSet).join(', ');
+  return sets.map((set) => formatPerformanceSet(set, trackingType)).join(', ');
 }

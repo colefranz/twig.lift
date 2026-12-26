@@ -2,6 +2,7 @@
 
 import type {
   ExerciseRecord,
+  TrackingType,
   WorkoutSession,
   WorkoutTemplate,
 } from '@branz/contracts';
@@ -25,6 +26,11 @@ export interface UpdateTemplateVariables {
 export interface DuplicateTemplateVariables {
   readonly id: string;
   readonly options?: DuplicateTemplateOptions;
+}
+
+export interface SetExerciseTrackingTypeVariables {
+  readonly exerciseId: string;
+  readonly trackingType: TrackingType;
 }
 
 function requireService<T>(service: T | null): T {
@@ -110,6 +116,22 @@ export function useFindOrCreateExercise(): UseMutationResult<
   return useMutation({
     mutationFn: async (name) => {
       return requireService(service).findOrCreateExercise(name);
+    },
+  });
+}
+
+export function useSetExerciseTrackingType(): UseMutationResult<
+  ExerciseRecord,
+  Error,
+  SetExerciseTrackingTypeVariables
+> {
+  const service = useGymService();
+  return useMutation({
+    mutationFn: async ({ exerciseId, trackingType }) => {
+      return requireService(service).setExerciseTrackingType(
+        exerciseId,
+        trackingType,
+      );
     },
   });
 }

@@ -319,6 +319,31 @@ test('logs sets, auto-appends with focus retained, and persists after reload', a
   await expect(setInput(page, 'Bench Press set 2 weight')).toBeVisible();
 });
 
+test('switches tracking type from the card menu and auto-appends in the new format', async ({
+  page,
+}) => {
+  await openActive(page, buildSnapshot());
+  await expectActiveHeading(page, 'Push Day');
+
+  const trackingButton = article(page, 'Bench Press').getByRole('button', {
+    name: 'Tracking type for Bench Press',
+  });
+  await expect(trackingButton).toBeVisible();
+  await trackingButton.click();
+  await page.getByRole('menuitem', { name: 'Reps only', exact: true }).click();
+
+  await expect(setInput(page, 'Bench Press set 1 weight')).toHaveCount(0);
+  const reps = setInput(page, 'Bench Press set 1 reps');
+  await reps.fill('12');
+  await expect(setInput(page, 'Bench Press set 2 reps')).toBeVisible();
+  await reps.press('Enter');
+  await expect(setInput(page, 'Bench Press set 2 reps')).toBeFocused();
+
+  await page.reload();
+  await expect(setInput(page, 'Bench Press set 1 reps')).toHaveValue('12');
+  await expect(setInput(page, 'Bench Press set 2 reps')).toBeVisible();
+});
+
 test('orders drops under their parent, deletes drops, and cascades working set deletion', async ({
   page,
 }) => {

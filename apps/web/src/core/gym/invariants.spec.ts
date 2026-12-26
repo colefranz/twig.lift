@@ -14,6 +14,7 @@ const exercise = {
   name: 'Exercise A',
   nameKey: 'exercise a',
   isCustom: false,
+  trackingType: 'weight_reps' as const,
   createdAt: TIMESTAMP,
   updatedAt: TIMESTAMP,
 };
@@ -42,7 +43,16 @@ function activeSession(
       {
         id: ENTRY_ID,
         exerciseId: 'ex-a',
-        sets: [{ id: SET_ID, weight: null, reps: null, parentSetId: null }],
+        trackingType: 'weight_reps',
+        sets: [
+          {
+            id: SET_ID,
+            weight: null,
+            reps: null,
+            duration: null,
+            parentSetId: null,
+          },
+        ],
       },
     ],
     ...overrides,
@@ -84,7 +94,16 @@ describe('assertSessionInvariants', () => {
         {
           id: ENTRY_ID,
           exerciseId: 'ex-a',
-          sets: [{ id: SET_ID, weight: 100, reps: 5, parentSetId: null }],
+          trackingType: 'weight_reps',
+          sets: [
+            {
+              id: SET_ID,
+              weight: 100,
+              reps: 5,
+              duration: null,
+              parentSetId: null,
+            },
+          ],
         },
       ],
     });

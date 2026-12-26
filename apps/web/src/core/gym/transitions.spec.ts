@@ -13,6 +13,7 @@ import {
   removeSessionExercise,
   removeSessionSet,
   startSession,
+  updateSessionExerciseTrackingType,
   updateSessionSet,
   type GymClock,
 } from './transitions';
@@ -61,8 +62,9 @@ function set(
   weight: number | null,
   reps: number | null,
   parentSetId: string | null = null,
+  duration: number | null = null,
 ): SessionSet {
-  return { id, weight, reps, parentSetId };
+  return { id, weight, reps, duration, parentSetId };
 }
 
 function activeSession(
@@ -80,6 +82,7 @@ function activeSession(
       {
         id: ENTRY_ID,
         exerciseId: EXERCISE_A,
+        trackingType: 'weight_reps',
         sets: [set(FINISH_PLACEHOLDER, null, null)],
       },
     ],
@@ -94,6 +97,7 @@ function finishFixture(): WorkoutSession {
       {
         id: FINISH_ENTRY_ID,
         exerciseId: EXERCISE_A,
+        trackingType: 'weight_reps',
         sets: [
           set(FINISH_FILLED, 100, 5),
           set(FINISH_EMPTY_DROP, null, null, FINISH_FILLED),
@@ -139,6 +143,26 @@ describe('startSession', () => {
     assertSessionInvariants(session, EXERCISE_ID_SET);
   });
 
+  it('copies exercise tracking types into session entries', () => {
+    const clock = createClock();
+    const session = startSession(
+      template({ exerciseIds: [EXERCISE_A, EXERCISE_B] }),
+      clock,
+      new Map([
+        [EXERCISE_A, 'reps_only'] as const,
+        [EXERCISE_B, 'time'] as const,
+      ]),
+    );
+
+    expect(session.exercises.map((entry) => entry.trackingType)).toEqual([
+      'reps_only',
+      'time',
+    ]);
+    expect(session.exercises.every((entry) => entry.sets.length === 1)).toBe(
+      true,
+    );
+  });
+
   it('rejects deleted templates and templates without exercises', () => {
     const clock = createClock();
 
@@ -170,6 +194,7 @@ describe('updateSessionSet', () => {
       id: editedId,
       weight: 100,
       reps: null,
+      duration: null,
       parentSetId: null,
     });
     assertSessionInvariants(weightOnly, EXERCISE_ID_SET);
@@ -186,10 +211,12 @@ describe('updateSessionSet', () => {
       id: editedId,
       weight: 100,
       reps: 8,
+      duration: null,
       parentSetId: null,
     });
     expect(sets[1]!.weight).toBeNull();
     expect(sets[1]!.reps).toBeNull();
+    expect(sets[1]!.duration).toBeNull();
     expect(sets[1]!.id).not.toBe(editedId);
     expect(session.exercises[0]!.sets).toHaveLength(1);
     expect(filled.updatedAt > weightOnly.updatedAt).toBe(true);
@@ -244,6 +271,89 @@ describe('updateSessionSet', () => {
     });
   });
 
+  it('auto-appends for reps-only exercises when reps are filled', () => {
+    const clock = createClock();
+    const session = activeSession({
+      exercises: [
+        {
+          id: ENTRY_ID,
+          exerciseId: EXERCISE_A,
+          trackingType: 'reps_only',
+          sets: [set(FINISH_PLACEHOLDER, null, null)],
+        },
+      ],
+    });
+
+    const weightOnly = updateSessionSet(
+      session,
+      { setId: FINISH_PLACEHOLDER, weight: 20 },
+      clock,
+    );
+    expect(weightOnly.exercises[0]!.sets).toHaveLength(1);
+    expect(weightOnly.exercises[0]!.sets[0]!.weight).toBe(20);
+
+    const filled = updateSessionSet(
+      session,
+      { setId: FINISH_PLACEHOLDER, reps: 12 },
+      clock,
+    );
+    expect(filled.exercises[0]!.sets).toHaveLength(2);
+    expect(filled.exercises[0]!.sets[0]).toEqual({
+      id: FINISH_PLACEHOLDER,
+      weight: null,
+      reps: 12,
+      duration: null,
+      parentSetId: null,
+    });
+    expect(filled.exercises[0]!.sets[1]).toMatchObject({
+      weight: null,
+      reps: null,
+      duration: null,
+      parentSetId: null,
+    });
+    assertSessionInvariants(filled, EXERCISE_ID_SET);
+  });
+
+  it('auto-appends for time exercises when duration is filled', () => {
+    const clock = createClock();
+    const session = activeSession({
+      exercises: [
+        {
+          id: ENTRY_ID,
+          exerciseId: EXERCISE_A,
+          trackingType: 'time',
+          sets: [set(FINISH_PLACEHOLDER, null, null)],
+        },
+      ],
+    });
+
+    const filled = updateSessionSet(
+      session,
+      { setId: FINISH_PLACEHOLDER, duration: 45 },
+      clock,
+    );
+    expect(filled.exercises[0]!.sets).toHaveLength(2);
+    expect(filled.exercises[0]!.sets[0]).toMatchObject({
+      duration: 45,
+      weight: null,
+      reps: null,
+    });
+    expect(filled.exercises[0]!.sets[1]).toMatchObject({
+      duration: null,
+      weight: null,
+      reps: null,
+    });
+    assertSessionInvariants(filled, EXERCISE_ID_SET);
+
+    const cleared = updateSessionSet(
+      filled,
+      { setId: FINISH_PLACEHOLDER, duration: null },
+      clock,
+    );
+    expect(cleared.exercises[0]!.sets).toHaveLength(2);
+    expect(cleared.exercises[0]!.sets[0]!.duration).toBeNull();
+  });
+
   it('rejects completed sessions, invalid values, and missing sets', () => {
     const clock = createClock();
     const started = startSession(
@@ -261,6 +371,12 @@ describe('updateSessionSet', () => {
     ).toThrow(GymValidationError);
     expect(() =>
       updateSessionSet(started, { setId, reps: 1.5 }, clock),
+    ).toThrow(GymValidationError);
+    expect(() =>
+      updateSessionSet(started, { setId, duration: -1 }, clock),
+    ).toThrow(GymValidationError);
+    expect(() =>
+      updateSessionSet(started, { setId, duration: 1.5 }, clock),
     ).toThrow(GymValidationError);
     expect(() =>
       updateSessionSet(started, { setId: 'missing', weight: 10 }, clock),
@@ -413,6 +529,33 @@ describe('finishSession', () => {
     expect(session.exercises[0]!.sets).toHaveLength(7);
     assertSessionInvariants(finished, EXERCISE_ID_SET);
     expect(() => finishSession(finished, clock)).toThrow(GymValidationError);
+  });
+});
+
+describe('updateSessionExerciseTrackingType', () => {
+  it('switches the session entry type and appends when the trailing set is complete', () => {
+    const clock = createClock();
+    const session = activeSession({
+      exercises: [
+        {
+          id: ENTRY_ID,
+          exerciseId: EXERCISE_A,
+          trackingType: 'weight_reps',
+          sets: [set(FINISH_PLACEHOLDER, null, 8)],
+        },
+      ],
+    });
+
+    const switched = updateSessionExerciseTrackingType(
+      session,
+      { exerciseId: EXERCISE_A, trackingType: 'reps_only' },
+      clock,
+    );
+
+    expect(switched.exercises[0]!.trackingType).toBe('reps_only');
+    expect(switched.exercises[0]!.sets).toHaveLength(2);
+    expect(switched.exercises[0]!.sets[1]!.reps).toBeNull();
+    assertSessionInvariants(switched, EXERCISE_ID_SET);
   });
 });
 

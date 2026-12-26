@@ -49,6 +49,22 @@ describe('seedExerciseCatalog', () => {
     ).toBe(BUILT_IN_EXERCISES.length);
   });
 
+  it('pre-tags tracking types on the built-in catalog', () => {
+    const byId = new Map(
+      BUILT_IN_EXERCISES.map((entry) => [entry.id, entry.trackingType]),
+    );
+
+    expect(byId.get('barbell-bench-press')).toBe('weight_reps');
+    expect(byId.get('push-up')).toBe('reps_only');
+    expect(byId.get('sit-up')).toBe('reps_only');
+    expect(byId.get('plank')).toBe('time');
+    expect(
+      BUILT_IN_EXERCISES.every((entry) =>
+        ['weight_reps', 'reps_only', 'time'].includes(entry.trackingType),
+      ),
+    ).toBe(true);
+  });
+
   it('seeds the built-in catalog when empty and is idempotent', async () => {
     const { storage, events } = trackStorage();
 
@@ -65,6 +81,7 @@ describe('seedExerciseCatalog', () => {
         name: exercise.name,
         nameKey: exercise.nameKey,
         isCustom: exercise.isCustom,
+        trackingType: exercise.trackingType,
       })),
     ).toEqual(
       [...BUILT_IN_EXERCISES]
@@ -73,6 +90,7 @@ describe('seedExerciseCatalog', () => {
           name: entry.name,
           nameKey: normalizeExerciseName(entry.name),
           isCustom: false,
+          trackingType: entry.trackingType,
         }))
         .sort((left, right) => (left.id < right.id ? -1 : 1)),
     );
@@ -94,6 +112,7 @@ describe('seedExerciseCatalog', () => {
         name: 'Custom Curl',
         nameKey: normalizeExerciseName('Custom Curl'),
         isCustom: true,
+        trackingType: 'weight_reps',
         createdAt: timestamp,
         updatedAt: timestamp,
       }),

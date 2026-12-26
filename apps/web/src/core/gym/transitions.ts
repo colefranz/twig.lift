@@ -1,8 +1,12 @@
-import type {
-  SessionExercise,
-  SessionSet,
-  WorkoutSession,
-  WorkoutTemplate,
+import {
+  DEFAULT_TRACKING_TYPE,
+  isSessionSetComplete,
+  isSessionSetFilled,
+  type SessionExercise,
+  type SessionSet,
+  type TrackingType,
+  type WorkoutSession,
+  type WorkoutTemplate,
 } from '@branz/contracts';
 import { GymNotFoundError, GymValidationError } from './errors';
 
@@ -15,6 +19,7 @@ export interface UpdateSessionSetInput {
   readonly setId: string;
   readonly weight?: number | null;
   readonly reps?: number | null;
+  readonly duration?: number | null;
 }
 
 export interface AddDropSetInput {
@@ -23,14 +28,12 @@ export interface AddDropSetInput {
 
 export interface AddSessionExerciseInput {
   readonly exerciseId: string;
+  readonly trackingType?: TrackingType;
 }
 
-function isFilledSet(set: SessionSet): boolean {
-  return set.weight !== null || set.reps !== null;
-}
-
-function isCompleteSet(set: SessionSet): boolean {
-  return set.weight !== null && set.reps !== null;
+export interface UpdateSessionExerciseTrackingTypeInput {
+  readonly exerciseId: string;
+  readonly trackingType: TrackingType;
 }
 
 function requireActive(session: WorkoutSession): void {
@@ -41,11 +44,16 @@ function requireActive(session: WorkoutSession): void {
   }
 }
 
+function trackingTypeOf(exercise: SessionExercise): TrackingType {
+  return exercise.trackingType ?? DEFAULT_TRACKING_TYPE;
+}
+
 function createPlaceholderSet(clock: GymClock): SessionSet {
   return {
     id: clock.createId(),
     weight: null,
     reps: null,
+    duration: null,
     parentSetId: null,
   };
 }
@@ -65,6 +73,17 @@ function validateReps(reps: number | null): void {
   }
   if (!Number.isInteger(reps) || reps < 0) {
     throw new GymValidationError('Reps must be a non-negative integer.');
+  }
+}
+
+function validateDuration(duration: number | null): void {
+  if (duration === null) {
+    return;
+  }
+  if (!Number.isInteger(duration) || duration < 0) {
+    throw new GymValidationError(
+      'Duration must be a non-negative whole number of seconds.',
+    );
   }
 }
 
@@ -94,6 +113,7 @@ function replaceExercise(
 export function startSession(
   template: WorkoutTemplate,
   clock: GymClock,
+  trackingTypes?: ReadonlyMap<string, TrackingType>,
 ): WorkoutSession {
   if (template.deletedAt !== null) {
     throw new GymValidationError('Cannot start a deleted workout.');
@@ -113,6 +133,7 @@ export function startSession(
     exercises: template.exerciseIds.map((exerciseId) => ({
       id: clock.createId(),
       exerciseId,
+      trackingType: trackingTypes?.get(exerciseId) ?? DEFAULT_TRACKING_TYPE,
       sets: [createPlaceholderSet(clock)],
     })),
   };
@@ -130,21 +151,29 @@ export function updateSessionSet(
   if (input.reps !== undefined) {
     validateReps(input.reps);
   }
+  if (input.duration !== undefined) {
+    validateDuration(input.duration);
+  }
 
   const location = locateSet(session, input.setId);
   const updatedSet: SessionSet = {
     ...location.set,
     weight: input.weight === undefined ? location.set.weight : input.weight,
     reps: input.reps === undefined ? location.set.reps : input.reps,
+    duration:
+      input.duration === undefined
+        ? (location.set.duration ?? null)
+        : input.duration,
   };
 
   const sets = location.exercise.sets.map((set) =>
     set.id === input.setId ? updatedSet : set,
   );
+  const trackingType = trackingTypeOf(location.exercise);
   const isTrailingSet =
     location.index === location.exercise.sets.length - 1 &&
     updatedSet.parentSetId === null;
-  if (isTrailingSet && isCompleteSet(updatedSet)) {
+  if (isTrailingSet && isSessionSetComplete(updatedSet, trackingType)) {
     sets.push(createPlaceholderSet(clock));
   }
 
@@ -169,7 +198,7 @@ export function addDropSet(
   if (location.set.parentSetId !== null) {
     throw new GymValidationError('Drop sets cannot have drop sets.');
   }
-  if (!isFilledSet(location.set)) {
+  if (!isSessionSetFilled(location.set, trackingTypeOf(location.exercise))) {
     throw new GymValidationError('Drops require a working set with values.');
   }
 
@@ -177,6 +206,7 @@ export function addDropSet(
     id: clock.createId(),
     weight: null,
     reps: null,
+    duration: null,
     parentSetId: location.set.id,
   };
   let insertIndex = location.index + 1;
@@ -239,6 +269,7 @@ export function addSessionExercise(
   const entry: SessionExercise = {
     id: clock.createId(),
     exerciseId: input.exerciseId,
+    trackingType: input.trackingType ?? DEFAULT_TRACKING_TYPE,
     sets: [createPlaceholderSet(clock)],
   };
   return {
@@ -269,7 +300,47 @@ export function removeSessionExercise(
   };
 }
 
-function cleanupExerciseSets(sets: readonly SessionSet[]): SessionSet[] {
+export function updateSessionExerciseTrackingType(
+  session: WorkoutSession,
+  input: UpdateSessionExerciseTrackingTypeInput,
+  clock: GymClock,
+): WorkoutSession {
+  requireActive(session);
+  let changed = false;
+  const exercises = session.exercises.map((entry) => {
+    if (entry.exerciseId !== input.exerciseId) {
+      return entry;
+    }
+    changed = true;
+    const sets = [...entry.sets];
+    const lastSet = sets.at(-1);
+    if (
+      lastSet &&
+      lastSet.parentSetId === null &&
+      isSessionSetComplete(lastSet, input.trackingType)
+    ) {
+      sets.push(createPlaceholderSet(clock));
+    }
+    return {
+      ...entry,
+      trackingType: input.trackingType,
+      sets,
+    };
+  });
+  if (!changed) {
+    return session;
+  }
+  return {
+    ...session,
+    updatedAt: clock.nextTimestamp(),
+    exercises,
+  };
+}
+
+function cleanupExerciseSets(
+  sets: readonly SessionSet[],
+  trackingType: TrackingType,
+): SessionSet[] {
   const cleaned: SessionSet[] = [];
   let index = 0;
   while (index < sets.length) {
@@ -282,11 +353,14 @@ function cleanupExerciseSets(sets: readonly SessionSet[]): SessionSet[] {
     while (index < sets.length && sets[index]!.parentSetId !== null) {
       const drop = sets[index]!;
       index += 1;
-      if (drop.parentSetId === workingSet.id && isFilledSet(drop)) {
+      if (
+        drop.parentSetId === workingSet.id &&
+        isSessionSetFilled(drop, trackingType)
+      ) {
         drops.push(drop);
       }
     }
-    if (isFilledSet(workingSet) || drops.length > 0) {
+    if (isSessionSetFilled(workingSet, trackingType) || drops.length > 0) {
       cleaned.push(workingSet, ...drops);
     }
   }
@@ -306,7 +380,7 @@ export function finishSession(
     updatedAt: completedAt,
     exercises: session.exercises.map((exercise) => ({
       ...exercise,
-      sets: cleanupExerciseSets(exercise.sets),
+      sets: cleanupExerciseSets(exercise.sets, trackingTypeOf(exercise)),
     })),
   };
 }

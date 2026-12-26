@@ -1,6 +1,10 @@
 'use client';
 
-import type { ExerciseRecord, WorkoutSession } from '@branz/contracts';
+import type {
+  ExerciseRecord,
+  TrackingType,
+  WorkoutSession,
+} from '@branz/contracts';
 import {
   Alert,
   Box,
@@ -35,6 +39,8 @@ import { ExerciseCombobox } from '../exercises/ExerciseCombobox';
 import { ScreenToolbar } from '../ScreenToolbar';
 import { CancelWorkoutDialog } from './CancelWorkoutDialog';
 import { SessionExerciseCard } from './SessionExerciseCard';
+import { TrackingSetRow } from './TrackingSetRow';
+import { TrackingTypeControl } from './TrackingTypeControl';
 
 function BackLink() {
   return (
@@ -170,6 +176,9 @@ function ActiveWorkoutSession({
   const removeExerciseTitleId = useId();
   const removeExerciseDescriptionId = useId();
   const [structuralPending, setStructuralPending] = useState(false);
+  const [trackingPendingIds, setTrackingPendingIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
   const finishRequestedRef = useRef(false);
   const cancelRequestedRef = useRef(false);
   const structuralPendingRef = useRef(false);
@@ -252,7 +261,7 @@ function ActiveWorkoutSession({
 
   const rememberExercise = (exercise: ExerciseRecord) => {
     setLocalExercises((previous) => {
-      if (previous[exercise.id]) {
+      if (previous[exercise.id] === exercise) {
         return previous;
       }
       return { ...previous, [exercise.id]: exercise };
@@ -292,6 +301,49 @@ function ActiveWorkoutSession({
       return Promise.reject(new Error('This workout is ending.'));
     }
     return runCommand(queue.setReps(setId, reps), 'Could not update this set.');
+  };
+
+  const handleSetDuration = (
+    setId: string,
+    duration: number | null,
+  ): Promise<void> | void => {
+    if (ending) {
+      return Promise.reject(new Error('This workout is ending.'));
+    }
+    return runCommand(
+      queue.setDuration(setId, duration),
+      'Could not update this set.',
+    );
+  };
+
+  const handleTrackingTypeChange = (
+    exerciseId: string,
+    trackingType: TrackingType,
+  ) => {
+    if (ending || trackingPendingIds.has(exerciseId)) {
+      return;
+    }
+    setActionError(null);
+    setTrackingPendingIds((previous) => new Set(previous).add(exerciseId));
+    void queue
+      .setTrackingType(exerciseId, trackingType)
+      .then(
+        (updated) => {
+          rememberExercise(updated);
+        },
+        (error: unknown) => {
+          setActionError(
+            commandErrorMessage(error, 'Could not update tracking type.'),
+          );
+        },
+      )
+      .finally(() => {
+        setTrackingPendingIds((previous) => {
+          const next = new Set(previous);
+          next.delete(exerciseId);
+          return next;
+        });
+      });
   };
 
   const handleAddDrop = (parentSetId: string) => {
@@ -475,22 +527,55 @@ function ActiveWorkoutSession({
           {session.exercises.map((exerciseEntry) => {
             const exercise = exerciseById.get(exerciseEntry.exerciseId);
             const exerciseName = exercise?.name ?? 'Unknown exercise';
+            const trackingType = exerciseEntry.trackingType;
             return (
               <SessionExerciseCard
                 key={exerciseEntry.id}
                 exerciseEntry={exerciseEntry}
                 exerciseName={exerciseName}
                 expanded={expandedIds.has(exerciseEntry.id)}
-                inputDisabled={ending}
                 structuralDisabled={structuralDisabled}
                 onToggle={() => handleToggle(exerciseEntry.id)}
                 onRemove={() =>
                   handleRequestRemoveExercise(exerciseEntry.id, exerciseName)
                 }
-                onSetWeight={handleSetWeight}
-                onSetReps={handleSetReps}
-                onAddDrop={handleAddDrop}
-                onRemoveSet={handleRemoveSet}
+                trackingTypeControl={
+                  exercise ? (
+                    <TrackingTypeControl
+                      exerciseName={exerciseName}
+                      value={trackingType}
+                      trigger="icon"
+                      disabled={
+                        ending ||
+                        structuralDisabled ||
+                        trackingPendingIds.has(exercise.id)
+                      }
+                      onChange={(nextTrackingType) =>
+                        handleTrackingTypeChange(exercise.id, nextTrackingType)
+                      }
+                    />
+                  ) : null
+                }
+                renderSetRow={(description) => (
+                  <TrackingSetRow
+                    trackingType={trackingType}
+                    description={description}
+                    exerciseName={exerciseName}
+                    inputDisabled={ending}
+                    actionsDisabled={structuralDisabled}
+                    onWeightCommit={(weight) =>
+                      handleSetWeight(description.set.id, weight)
+                    }
+                    onRepsCommit={(reps) =>
+                      handleSetReps(description.set.id, reps)
+                    }
+                    onDurationCommit={(duration) =>
+                      handleSetDuration(description.set.id, duration)
+                    }
+                    onAddDrop={() => handleAddDrop(description.set.id)}
+                    onRemove={() => handleRemoveSet(description.set.id)}
+                  />
+                )}
               />
             );
           })}

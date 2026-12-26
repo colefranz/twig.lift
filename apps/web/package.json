@@ -6,8 +6,8 @@
     "dev": "next dev",
     "build": "next build && node scripts/generate-sw-manifest.mjs",
     "lint": "eslint",
-    "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test": "vitest run --reporter=dot",
+    "test:e2e": "playwright test --reporter=line",
     "icons": "node scripts/generate-icons.mjs",
     "preview": "node scripts/serve-export.mjs"
   },

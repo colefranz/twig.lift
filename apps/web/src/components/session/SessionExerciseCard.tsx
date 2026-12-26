@@ -9,34 +9,25 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { useId } from 'react';
+import { Fragment, useId, type ReactNode } from 'react';
 import {
   countLoggedWorkingSets,
   describeSessionSets,
   formatLastPerformance,
+  type SessionSetDescription,
 } from '../../core/gym/session-format';
 import { useLastPerformance } from '../../hooks/useGymQueries';
 import { CloseIcon } from '../AppIcons';
-import { SessionSetRow } from './SessionSetRow';
 
 export interface SessionExerciseCardProps {
   readonly exerciseEntry: SessionExercise;
   readonly exerciseName: string;
   readonly expanded: boolean;
-  readonly inputDisabled: boolean;
   readonly structuralDisabled: boolean;
   readonly onToggle: () => void;
   readonly onRemove: () => void;
-  readonly onSetWeight: (
-    setId: string,
-    weight: number | null,
-  ) => Promise<void> | void;
-  readonly onSetReps: (
-    setId: string,
-    reps: number | null,
-  ) => Promise<void> | void;
-  readonly onAddDrop: (parentSetId: string) => void;
-  readonly onRemoveSet: (setId: string) => void;
+  readonly trackingTypeControl?: ReactNode;
+  readonly renderSetRow: (description: SessionSetDescription) => ReactNode;
 }
 
 function loggedSetsLabel(count: number): string {
@@ -47,23 +38,22 @@ export function SessionExerciseCard({
   exerciseEntry,
   exerciseName,
   expanded,
-  inputDisabled,
   structuralDisabled,
   onToggle,
   onRemove,
-  onSetWeight,
-  onSetReps,
-  onAddDrop,
-  onRemoveSet,
+  trackingTypeControl,
+  renderSetRow,
 }: SessionExerciseCardProps) {
   const headerButtonId = useId();
   const panelId = useId();
+  const trackingType = exerciseEntry.trackingType;
   const lastPerformanceQuery = useLastPerformance(exerciseEntry.exerciseId);
   const lastPerformance = formatLastPerformance(
     lastPerformanceQuery.data?.sets,
+    lastPerformanceQuery.data?.trackingType,
   );
-  const sets = describeSessionSets(exerciseEntry.sets);
-  const loggedSets = countLoggedWorkingSets(exerciseEntry.sets);
+  const sets = describeSessionSets(exerciseEntry.sets, trackingType);
+  const loggedSets = countLoggedWorkingSets(exerciseEntry.sets, trackingType);
 
   return (
     <Card variant="outlined" component="article" aria-label={exerciseName}>
@@ -140,26 +130,30 @@ export function SessionExerciseCard({
           pt: 0.5,
         }}
       >
-        {lastPerformance ? (
-          <Typography variant="body2" sx={{ mb: 1 }}>
-            Last: {lastPerformance}
-          </Typography>
+        {lastPerformance || trackingTypeControl ? (
+          <Stack
+            direction="row"
+            sx={{
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1,
+              mb: 1,
+              minHeight: 32,
+            }}
+          >
+            {lastPerformance ? (
+              <Typography variant="body2">Last: {lastPerformance}</Typography>
+            ) : (
+              <span />
+            )}
+            {trackingTypeControl}
+          </Stack>
         ) : null}
         <Stack spacing={1}>
           {sets.map((description) => (
-            <SessionSetRow
-              key={description.set.id}
-              description={description}
-              exerciseName={exerciseName}
-              inputDisabled={inputDisabled}
-              actionsDisabled={structuralDisabled}
-              onWeightCommit={(weight) =>
-                onSetWeight(description.set.id, weight)
-              }
-              onRepsCommit={(reps) => onSetReps(description.set.id, reps)}
-              onAddDrop={() => onAddDrop(description.set.id)}
-              onRemove={() => onRemoveSet(description.set.id)}
-            />
+            <Fragment key={description.set.id}>
+              {renderSetRow(description)}
+            </Fragment>
           ))}
         </Stack>
       </Box>

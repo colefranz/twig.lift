@@ -13,7 +13,7 @@ import {
 } from '@branz/local-first/storage';
 
 export const DATABASE_NAME = 'twig-lift-db';
-export const DATABASE_VERSION = 2;
+export const DATABASE_VERSION = 1;
 
 export const ACCOUNTS_STORE = 'accounts';
 export const EXERCISES_STORE = 'exercises';
@@ -39,58 +39,60 @@ export interface AppDatabaseOptions {
   readonly createId?: () => string;
 }
 
+const appDatabaseStores = {
+  accounts: {
+    keyPath: 'id',
+    indexes: [
+      {
+        name: ACCOUNTS_BY_NAME_KEY_INDEX,
+        keyPath: 'nameKey',
+        unique: true,
+      },
+    ],
+    parse: (value: unknown) => accountRecordSchema.parse(value),
+    validate: (value: unknown) => accountRecordSchema.parse(value),
+  },
+  exercises: {
+    keyPath: 'id',
+    indexes: [
+      {
+        name: EXERCISES_BY_NAME_KEY_INDEX,
+        keyPath: 'nameKey',
+        unique: true,
+      },
+    ],
+    parse: (value: unknown) => exerciseRecordSchema.parse(value),
+    validate: (value: unknown) => exerciseRecordSchema.parse(value),
+  },
+  workoutTemplates: {
+    keyPath: 'id',
+    parse: (value: unknown) => workoutTemplateSchema.parse(value),
+    validate: (value: unknown) => workoutTemplateSchema.parse(value),
+  },
+  workoutSessions: {
+    keyPath: 'id',
+    indexes: [
+      {
+        name: WORKOUT_SESSIONS_BY_STATUS_INDEX,
+        keyPath: 'status',
+        unique: false,
+      },
+      {
+        name: WORKOUT_SESSIONS_BY_STARTED_INDEX,
+        keyPath: 'startedAt',
+        unique: false,
+      },
+    ],
+    parse: (value: unknown) => workoutSessionSchema.parse(value),
+    validate: (value: unknown) => workoutSessionSchema.parse(value),
+  },
+} as const;
+
 export function defineAppDatabase(databaseName = DATABASE_NAME) {
-  return defineDatabase({
+  return defineDatabase<typeof appDatabaseStores>({
     name: databaseName,
     version: DATABASE_VERSION,
-    stores: {
-      accounts: {
-        keyPath: 'id',
-        indexes: [
-          {
-            name: ACCOUNTS_BY_NAME_KEY_INDEX,
-            keyPath: 'nameKey',
-            unique: true,
-          },
-        ],
-        parse: (value) => accountRecordSchema.parse(value),
-        validate: (value) => accountRecordSchema.parse(value),
-      },
-      exercises: {
-        keyPath: 'id',
-        indexes: [
-          {
-            name: EXERCISES_BY_NAME_KEY_INDEX,
-            keyPath: 'nameKey',
-            unique: true,
-          },
-        ],
-        parse: (value) => exerciseRecordSchema.parse(value),
-        validate: (value) => exerciseRecordSchema.parse(value),
-      },
-      workoutTemplates: {
-        keyPath: 'id',
-        parse: (value) => workoutTemplateSchema.parse(value),
-        validate: (value) => workoutTemplateSchema.parse(value),
-      },
-      workoutSessions: {
-        keyPath: 'id',
-        indexes: [
-          {
-            name: WORKOUT_SESSIONS_BY_STATUS_INDEX,
-            keyPath: 'status',
-            unique: false,
-          },
-          {
-            name: WORKOUT_SESSIONS_BY_STARTED_INDEX,
-            keyPath: 'startedAt',
-            unique: false,
-          },
-        ],
-        parse: (value) => workoutSessionSchema.parse(value),
-        validate: (value) => workoutSessionSchema.parse(value),
-      },
-    },
+    stores: appDatabaseStores,
   });
 }
 

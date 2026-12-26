@@ -19,6 +19,7 @@ const exercise = {
   name: 'Barbell Bench Press',
   nameKey: normalizeExerciseName('Barbell Bench Press'),
   isCustom: false,
+  trackingType: 'weight_reps' as const,
   createdAt: TIMESTAMP,
   updatedAt: TIMESTAMP,
 };
@@ -45,7 +46,16 @@ function activeSession(id: string, exerciseEntryId: string, setId: string) {
       {
         id: exerciseEntryId,
         exerciseId: 'barbell-bench-press',
-        sets: [{ id: setId, weight: null, reps: null, parentSetId: null }],
+        trackingType: 'weight_reps',
+        sets: [
+          {
+            id: setId,
+            weight: null,
+            reps: null,
+            duration: null,
+            parentSetId: null,
+          },
+        ],
       },
     ],
   };
@@ -98,6 +108,43 @@ describe('storageSnapshotSchema', () => {
     });
 
     expect(parsed).toEqual(snapshot);
+  });
+
+  it('defaults legacy missing tracking and duration fields', () => {
+    const snapshot = makeSnapshot();
+    const legacy = {
+      ...snapshot,
+      exercises: [
+        {
+          ...exercise,
+          trackingType: undefined,
+        },
+      ],
+      workoutSessions: [
+        {
+          ...snapshot.workoutSessions[0]!,
+          exercises: snapshot.workoutSessions[0]!.exercises.map(
+            (sessionExercise) => ({
+              ...sessionExercise,
+              trackingType: undefined,
+              sets: sessionExercise.sets.map((set) => ({
+                ...set,
+                duration: undefined,
+              })),
+            }),
+          ),
+        },
+      ],
+    };
+
+    const parsed = storageSnapshotSchema.parse(legacy);
+    expect(parsed.exercises[0]!.trackingType).toBe('weight_reps');
+    expect(parsed.workoutSessions[0]!.exercises[0]!.trackingType).toBe(
+      'weight_reps',
+    );
+    expect(
+      parsed.workoutSessions[0]!.exercises[0]!.sets[0]!.duration,
+    ).toBeNull();
   });
 
   it('rejects unsupported versions and legacy item snapshots', () => {

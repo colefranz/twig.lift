@@ -53,7 +53,7 @@ export function WorkoutCard({
                 gap: 2,
               }}
             >
-              <Box sx={{flex: 1}}>
+              <Box sx={{ flex: 1 }}>
                 <Typography component="h2" variant="subtitle1">
                   {template.name}
                 </Typography>

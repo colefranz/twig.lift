@@ -1,10 +1,12 @@
 import {
+  DEFAULT_TRACKING_TYPE,
   exerciseRecordSchema,
   normalizeExerciseName,
   workoutSessionSchema,
   workoutTemplateSchema,
   type ExerciseRecord,
   type SessionSet,
+  type TrackingType,
   type WorkoutSession,
   type WorkoutTemplate,
 } from '@branz/contracts';
@@ -43,6 +45,7 @@ export interface ExerciseLastPerformance {
   readonly sessionName: string;
   readonly startedAt: string;
   readonly completedAt: string | null;
+  readonly trackingType: TrackingType;
   readonly sets: readonly SessionSet[];
 }
 
@@ -50,6 +53,10 @@ export interface GymService {
   listExercises(): Promise<ExerciseRecord[]>;
   getExercise(id: string): Promise<ExerciseRecord | null>;
   findOrCreateExercise(name: string): Promise<ExerciseRecord>;
+  setExerciseTrackingType(
+    exerciseId: string,
+    trackingType: TrackingType,
+  ): Promise<ExerciseRecord>;
 
   listTemplates(): Promise<WorkoutTemplate[]>;
   getTemplate(id: string): Promise<WorkoutTemplate | null>;
@@ -76,6 +83,10 @@ export interface GymService {
   setSessionSetReps(
     setId: string,
     reps: number | null,
+  ): Promise<WorkoutSession>;
+  setSessionSetDuration(
+    setId: string,
+    duration: number | null,
   ): Promise<WorkoutSession>;
   addDropSet(parentSetId: string): Promise<WorkoutSession>;
   removeSessionSet(setId: string): Promise<WorkoutSession>;
@@ -223,12 +234,48 @@ export function createGymService(storage: Storage): GymService {
             name,
             nameKey,
             isCustom: true,
+            trackingType: DEFAULT_TRACKING_TYPE,
             createdAt: timestamp,
             updatedAt: timestamp,
           });
           await writer.put(exercise);
           return exercise;
         }),
+      );
+    },
+
+    async setExerciseTrackingType(exerciseId, trackingType) {
+      return withGymValidation(() =>
+        storage.gym
+          .scope(['exercises', 'workoutSessions'])
+          .write(async (writer) => {
+            const exercise = await writer.exercises.get(exerciseId);
+            if (!exercise) {
+              throw new GymNotFoundError('Exercise not found.', 'exercise');
+            }
+            const timestamp = clock.nextTimestamp();
+            const updated = exerciseRecordSchema.parse({
+              ...exercise,
+              trackingType,
+              updatedAt: timestamp,
+            });
+            const active = await readActiveSession(writer.workoutSessions);
+            if (
+              active &&
+              active.exercises.some((entry) => entry.exerciseId === exerciseId)
+            ) {
+              const nextSession = transitions.updateSessionExerciseTrackingType(
+                active,
+                { exerciseId, trackingType },
+                clock,
+              );
+              assertSessionInvariants(nextSession);
+              const parsedSession = workoutSessionSchema.parse(nextSession);
+              await writer.workoutSessions.put(parsedSession);
+            }
+            await writer.exercises.put(updated);
+            return updated;
+          }),
       );
     },
 
@@ -359,7 +406,16 @@ export function createGymService(storage: Storage): GymService {
           }
           const exercises = await writer.exercises.list();
           const exerciseIds = new Set(exercises.map((exercise) => exercise.id));
-          const session = transitions.startSession(template, clock);
+          const trackingTypes = new Map(
+            exercises.map(
+              (exercise) => [exercise.id, exercise.trackingType] as const,
+            ),
+          );
+          const session = transitions.startSession(
+            template,
+            clock,
+            trackingTypes,
+          );
           assertSessionInvariants(session, exerciseIds);
           if (options.replaceActive) {
             for (const existing of sessions) {
@@ -385,6 +441,12 @@ export function createGymService(storage: Storage): GymService {
       );
     },
 
+    async setSessionSetDuration(setId, duration) {
+      return mutateActiveSession((session) =>
+        transitions.updateSessionSet(session, { setId, duration }, clock),
+      );
+    },
+
     async addDropSet(parentSetId) {
       return mutateActiveSession((session) =>
         transitions.addDropSet(session, { parentSetId }, clock),
@@ -403,7 +465,10 @@ export function createGymService(storage: Storage): GymService {
           .scope(['exercises', 'workoutSessions'])
           .write(async (writer) => {
             const exercises = await writer.exercises.list();
-            if (!exercises.some((exercise) => exercise.id === exerciseId)) {
+            const exercise = exercises.find(
+              (candidate) => candidate.id === exerciseId,
+            );
+            if (!exercise) {
               throw new GymNotFoundError('Exercise not found.', 'exercise');
             }
             const exerciseIds = new Set(
@@ -412,7 +477,14 @@ export function createGymService(storage: Storage): GymService {
             return writeActiveSession(
               writer.workoutSessions,
               (session) =>
-                transitions.addSessionExercise(session, { exerciseId }, clock),
+                transitions.addSessionExercise(
+                  session,
+                  {
+                    exerciseId,
+                    trackingType: exercise.trackingType,
+                  },
+                  clock,
+                ),
               exerciseIds,
             );
           }),
@@ -468,7 +540,7 @@ export function createGymService(storage: Storage): GymService {
         const sets = entry.sets.filter(
           (set) =>
             set.parentSetId === null &&
-            (set.weight !== null || set.reps !== null),
+            (set.weight !== null || set.reps !== null || set.duration !== null),
         );
         if (sets.length === 0) {
           continue;
@@ -478,6 +550,7 @@ export function createGymService(storage: Storage): GymService {
           sessionName: session.name,
           startedAt: session.startedAt,
           completedAt: session.completedAt,
+          trackingType: entry.trackingType,
           sets,
         };
       }

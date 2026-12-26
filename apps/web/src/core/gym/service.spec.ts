@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import {
   RECORD_NAME_MAX_LENGTH,
   normalizeExerciseName,
+  type TrackingType,
 } from '@branz/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Storage, StorageWriteEvent } from '../storage';
@@ -54,6 +55,7 @@ async function addExercise(
   storage: Storage,
   id: string,
   name: string,
+  trackingType: TrackingType = 'weight_reps',
 ): Promise<void> {
   const timestamp = storage.clock.nextTimestamp();
   await storage.gym.exercises.write((writer) =>
@@ -62,6 +64,7 @@ async function addExercise(
       name,
       nameKey: normalizeExerciseName(name),
       isCustom: true,
+      trackingType,
       createdAt: timestamp,
       updatedAt: timestamp,
     }),
@@ -92,6 +95,7 @@ describe('catalog', () => {
       name: 'Custom Press',
       nameKey: 'custom press',
       isCustom: true,
+      trackingType: 'weight_reps',
     });
     expect(reused.id).toBe(created.id);
     expect(await gym.listExercises()).toHaveLength(1);
@@ -99,6 +103,90 @@ describe('catalog', () => {
     await expect(gym.findOrCreateExercise('   ')).rejects.toBeInstanceOf(
       GymValidationError,
     );
+  });
+});
+
+describe('tracking types', () => {
+  it('persists a tracking type and updates the active session', async () => {
+    const { storage, gym } = trackService();
+    await addExercise(storage, 'ex-a', 'Push-Up', 'reps_only');
+    const template = await gym.createTemplate({
+      name: 'Push Day',
+      exerciseIds: ['ex-a'],
+    });
+    const started = await gym.startSession(template.id);
+    const setId = started.exercises[0]!.sets[0]!.id;
+    expect(started.exercises[0]!.trackingType).toBe('reps_only');
+
+    await gym.setSessionSetReps(setId, 12);
+    const switched = await gym.setExerciseTrackingType('ex-a', 'time');
+
+    expect(switched.trackingType).toBe('time');
+    expect((await gym.getExercise('ex-a'))!.trackingType).toBe('time');
+    const active = await gym.getActiveSession();
+    expect(active!.exercises[0]!.trackingType).toBe('time');
+    expect(active!.exercises[0]!.sets).toHaveLength(2);
+    await expect(
+      gym.setExerciseTrackingType('missing', 'time'),
+    ).rejects.toBeInstanceOf(GymNotFoundError);
+
+    await gym.finishSession();
+    const next = await gym.startSession(template.id);
+    expect(next.exercises[0]!.trackingType).toBe('time');
+  });
+
+  it('sets durations, validates them, and keeps them in last performance', async () => {
+    const { storage, gym } = trackService();
+    await addExercise(storage, 'ex-a', 'Plank', 'time');
+    const template = await gym.createTemplate({
+      name: 'Core',
+      exerciseIds: ['ex-a'],
+    });
+    const started = await gym.startSession(template.id);
+    const setId = started.exercises[0]!.sets[0]!.id;
+
+    const filled = await gym.setSessionSetDuration(setId, 45);
+    expect(filled.exercises[0]!.sets).toHaveLength(2);
+    expect(filled.exercises[0]!.sets[0]).toMatchObject({ duration: 45 });
+    await expect(gym.setSessionSetDuration(setId, -5)).rejects.toBeInstanceOf(
+      GymValidationError,
+    );
+    await expect(gym.setSessionSetDuration(setId, 1.5)).rejects.toBeInstanceOf(
+      GymValidationError,
+    );
+
+    const finished = await gym.finishSession();
+    const last = await gym.getLastPerformance('ex-a');
+    expect(last).toMatchObject({
+      sessionId: finished.id,
+      trackingType: 'time',
+    });
+    expect(last!.sets).toHaveLength(1);
+    expect(last!.sets[0]!.duration).toBe(45);
+  });
+
+  it('keeps the recorded tracking type on last performance after a global change', async () => {
+    const { storage, gym } = trackService();
+    await addExercise(storage, 'ex-a', 'Calf Raise', 'reps_only');
+    const template = await gym.createTemplate({
+      name: 'Legs',
+      exerciseIds: ['ex-a'],
+    });
+    const started = await gym.startSession(template.id);
+    const setId = started.exercises[0]!.sets[0]!.id;
+    await gym.setSessionSetReps(setId, 15);
+    const finished = await gym.finishSession();
+
+    await gym.setExerciseTrackingType('ex-a', 'weight_reps');
+    const next = await gym.startSession(template.id);
+    expect(next.exercises[0]!.trackingType).toBe('weight_reps');
+
+    const last = await gym.getLastPerformance('ex-a');
+    expect(last).toMatchObject({
+      sessionId: finished.id,
+      trackingType: 'reps_only',
+    });
+    expect(last!.sets[0]).toMatchObject({ weight: null, reps: 15 });
   });
 });
 

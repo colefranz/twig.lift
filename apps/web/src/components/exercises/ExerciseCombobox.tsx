@@ -164,8 +164,7 @@ export function ExerciseCombobox({
                 alpha(theme.palette.primary.main, 0.06),
               '& .MuiOutlinedInput-notchedOutline': {
                 borderStyle: 'dashed',
-                borderColor: (theme) =>
-                  alpha(theme.palette.primary.main, 0.5),
+                borderColor: (theme) => alpha(theme.palette.primary.main, 0.5),
               },
               '&:hover .MuiOutlinedInput-notchedOutline': {
                 borderColor: 'primary.main',

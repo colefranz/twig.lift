@@ -12,8 +12,9 @@ function set(
   weight: number | null,
   reps: number | null,
   parentSetId: string | null = null,
+  duration: number | null = null,
 ): SessionSet {
-  return { id, weight, reps, parentSetId };
+  return { id, weight, reps, duration, parentSetId };
 }
 
 function fixture(): SessionSet[] {
@@ -102,12 +103,57 @@ describe('describeSessionSets', () => {
       canAddDrop: false,
     });
   });
+
+  it('completes trailing sets according to the tracking type', () => {
+    const repsOnly = describeSessionSets(
+      [set('r1', null, 12), set('r2', null, null)],
+      'reps_only',
+    );
+    const time = describeSessionSets(
+      [set('t1', null, null, null, 45), set('t2', null, null)],
+      'time',
+    );
+
+    expect(repsOnly[0]).toMatchObject({
+      filled: true,
+      canAddDrop: true,
+      isTrailingPlaceholder: false,
+    });
+    expect(repsOnly[1]).toMatchObject({
+      filled: false,
+      isTrailingPlaceholder: true,
+    });
+    expect(time[0]).toMatchObject({
+      filled: true,
+      canAddDrop: true,
+      isTrailingPlaceholder: false,
+    });
+    expect(time[1]).toMatchObject({
+      filled: false,
+      isTrailingPlaceholder: true,
+    });
+    expect(
+      describeSessionSets([set('t1', null, null, null, 45)], 'time')[0],
+    ).toMatchObject({ isTrailingPlaceholder: false, canDelete: false });
+  });
 });
 
 describe('countLoggedWorkingSets', () => {
-  it('counts filled working sets only', () => {
+  it('counts filled working sets only for each tracking type', () => {
     expect(countLoggedWorkingSets(fixture())).toBe(2);
     expect(countLoggedWorkingSets([set('only', null, null)])).toBe(0);
+    expect(
+      countLoggedWorkingSets(
+        [set('r1', null, 10), set('r2', null, null)],
+        'reps_only',
+      ),
+    ).toBe(1);
+    expect(
+      countLoggedWorkingSets(
+        [set('t1', null, null, null, 30), set('t2', null, null)],
+        'time',
+      ),
+    ).toBe(1);
   });
 });
 
@@ -118,6 +164,30 @@ describe('formatPerformanceSet', () => {
     expect(formatPerformanceSet({ weight: 135, reps: null })).toBe('135×—');
     expect(formatPerformanceSet({ weight: null, reps: 12 })).toBe('BW×12');
     expect(formatPerformanceSet({ weight: null, reps: null })).toBe('—');
+  });
+
+  it('formats reps-only and time performances', () => {
+    expect(
+      formatPerformanceSet(
+        { weight: null, reps: 15, duration: null },
+        'reps_only',
+      ),
+    ).toBe('15 reps');
+    expect(
+      formatPerformanceSet(
+        { weight: null, reps: null, duration: null },
+        'reps_only',
+      ),
+    ).toBe('—');
+    expect(
+      formatPerformanceSet({ weight: null, reps: null, duration: 60 }, 'time'),
+    ).toBe('60s');
+    expect(
+      formatPerformanceSet(
+        { weight: null, reps: null, duration: null },
+        'time',
+      ),
+    ).toBe('—');
   });
 });
 
@@ -132,5 +202,26 @@ describe('formatLastPerformance', () => {
     expect(formatLastPerformance([])).toBeNull();
     expect(formatLastPerformance(null)).toBeNull();
     expect(formatLastPerformance(undefined)).toBeNull();
+  });
+
+  it('formats history by tracking type', () => {
+    expect(
+      formatLastPerformance(
+        [
+          { weight: null, reps: 12, duration: null },
+          { weight: null, reps: 10, duration: null },
+        ],
+        'reps_only',
+      ),
+    ).toBe('12 reps, 10 reps');
+    expect(
+      formatLastPerformance(
+        [
+          { weight: null, reps: null, duration: 45 },
+          { weight: null, reps: null, duration: 60 },
+        ],
+        'time',
+      ),
+    ).toBe('45s, 60s');
   });
 });

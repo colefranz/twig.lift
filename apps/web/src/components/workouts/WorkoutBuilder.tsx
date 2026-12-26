@@ -3,6 +3,7 @@
 import {
   RECORD_NAME_MAX_LENGTH,
   type ExerciseRecord,
+  type TrackingType,
   type WorkoutTemplate,
 } from '@branz/contracts';
 import {
@@ -42,6 +43,7 @@ import {
   useCreateTemplate,
   useDuplicateTemplate,
   useFindOrCreateExercise,
+  useSetExerciseTrackingType,
   useUpdateTemplate,
 } from '../../hooks/useGymCommands';
 import { useExercises, useWorkoutTemplate } from '../../hooks/useGymQueries';
@@ -49,6 +51,7 @@ import { useStorageState } from '../../lib/storage/storage-context';
 import { ArrowBackIcon, CloseIcon } from '../AppIcons';
 import { ExerciseCombobox } from '../exercises/ExerciseCombobox';
 import { ScreenToolbar } from '../ScreenToolbar';
+import { TrackingTypeControl } from '../session/TrackingTypeControl';
 import { DuplicateWorkoutDialog } from './DuplicateWorkoutDialog';
 
 const rowIn = keyframes`
@@ -316,12 +319,16 @@ function WorkoutBuilderForm({ template, exercises }: WorkoutBuilderFormProps) {
   const updateTemplate = useUpdateTemplate();
   const duplicateTemplate = useDuplicateTemplate();
   const findOrCreateExercise = useFindOrCreateExercise();
+  const setExerciseTrackingType = useSetExerciseTrackingType();
   const [draft, setDraft] = useState<WorkoutDraft>(() =>
     template ? draftFromTemplate(template) : emptyDraft(),
   );
   const [localExercises, setLocalExercises] = useState<
     Record<string, ExerciseRecord>
   >({});
+  const [trackingPendingIds, setTrackingPendingIds] = useState<
+    ReadonlySet<string>
+  >(new Set());
   const [announcement, setAnnouncement] = useState<BuilderAnnouncement | null>(
     null,
   );
@@ -394,6 +401,30 @@ function WorkoutBuilderForm({ template, exercises }: WorkoutBuilderFormProps) {
 
   const handleCreateExercise = async (name: string) => {
     return findOrCreateExercise.mutateAsync(name);
+  };
+
+  const handleTrackingTypeChange = (
+    exerciseId: string,
+    trackingType: TrackingType,
+  ) => {
+    if (trackingPendingIds.has(exerciseId)) {
+      return;
+    }
+    setSaveError(null);
+    setTrackingPendingIds((previous) => new Set(previous).add(exerciseId));
+    setExerciseTrackingType.mutate(
+      { exerciseId, trackingType },
+      {
+        onError: () => setSaveError('Could not update tracking type.'),
+        onSettled: () => {
+          setTrackingPendingIds((previous) => {
+            const next = new Set(previous);
+            next.delete(exerciseId);
+            return next;
+          });
+        },
+      },
+    );
   };
 
   const handleSave = () => {
@@ -593,12 +624,35 @@ function WorkoutBuilderForm({ template, exercises }: WorkoutBuilderFormProps) {
                           },
                         }}
                       >
-                        <Typography
-                          variant="body1"
-                          sx={{ flexGrow: 1, minWidth: 0 }}
-                        >
-                          {index + 1}. {label}
-                        </Typography>
+                        <Stack sx={{ flexGrow: 1, minWidth: 0 }}>
+                          <Typography variant="body1">
+                            {index + 1}. {label}
+                          </Typography>
+                          {exercise ? (
+                            <Stack
+                              direction="row"
+                              sx={{ alignItems: 'center', gap: 0.5 }}
+                            >
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                              >
+                                Tracking
+                              </Typography>
+                              <TrackingTypeControl
+                                exerciseName={label}
+                                value={exercise.trackingType}
+                                disabled={trackingPendingIds.has(exercise.id)}
+                                onChange={(nextTrackingType) =>
+                                  handleTrackingTypeChange(
+                                    exercise.id,
+                                    nextTrackingType,
+                                  )
+                                }
+                              />
+                            </Stack>
+                          ) : null}
+                        </Stack>
                         <IconButton
                           size="small"
                           aria-label={`Remove ${label}`}

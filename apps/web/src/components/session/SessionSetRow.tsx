@@ -1,65 +1,16 @@
 'use client';
 
 import { Box, IconButton, TextField, Typography } from '@mui/material';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import type { SessionSetDescription } from '../../core/gym/session-format';
-import {
-  useBufferedNumber,
-  type BufferedNumberInput,
-} from '../../hooks/useBufferedNumber';
-import { parseRepsText, parseWeightText } from '../../lib/numeric-input';
+import type { BufferedNumberInput } from '../../hooks/useBufferedNumber';
 import { CloseIcon } from '../AppIcons';
 
-export interface SessionSetRowProps {
-  readonly description: SessionSetDescription;
-  readonly exerciseName: string;
-  readonly inputDisabled: boolean;
-  readonly actionsDisabled: boolean;
-  readonly onWeightCommit: (weight: number | null) => Promise<void> | void;
-  readonly onRepsCommit: (reps: number | null) => Promise<void> | void;
-  readonly onAddDrop: () => void;
-  readonly onRemove: () => void;
-}
-
-interface SetValueFieldProps {
+export interface SessionSetValueFieldProps {
   readonly label: string;
   readonly inputMode: 'decimal' | 'numeric';
   readonly input: BufferedNumberInput;
   readonly disabled: boolean;
-  readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
-}
-
-function SetValueField({
-  label,
-  inputMode,
-  input,
-  disabled,
-  onKeyDown,
-}: SetValueFieldProps) {
-  return (
-    <TextField
-      size="small"
-      disabled={disabled}
-      value={input.text}
-      onChange={(event) => input.onChange(event.target.value)}
-      onBlur={input.onBlur}
-      sx={{
-        flex: 1,
-        minWidth: 0,
-        '& input': {
-          textAlign: 'center',
-        },
-      }}
-      slotProps={{
-        htmlInput: {
-          inputMode,
-          'aria-label': label,
-          autoComplete: 'off',
-          onKeyDown,
-        },
-      }}
-    />
-  );
 }
 
 const FOCUS_NEXT_TIMEOUT_MS = 3000;
@@ -102,7 +53,7 @@ function moveToNextSetInput(current: HTMLInputElement): void {
   observer.observe(document.body, { childList: true, subtree: true });
 }
 
-function describeSetLabel(
+export function describeSetLabel(
   exerciseName: string,
   description: SessionSetDescription,
 ): string {
@@ -115,40 +66,65 @@ function describeSetLabel(
   return `${exerciseName} drop ${description.dropNumber}`;
 }
 
+export function SessionSetValueField({
+  label,
+  inputMode,
+  input,
+  disabled,
+}: SessionSetValueFieldProps) {
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    input.onKeyDown(event);
+    if (event.key === 'Enter') {
+      moveToNextSetInput(event.currentTarget);
+    }
+  };
+
+  return (
+    <TextField
+      size="small"
+      disabled={disabled}
+      value={input.text}
+      onChange={(event) => input.onChange(event.target.value)}
+      onBlur={input.onBlur}
+      sx={{
+        flex: 1,
+        minWidth: 0,
+        '& input': {
+          textAlign: 'center',
+        },
+      }}
+      slotProps={{
+        htmlInput: {
+          inputMode,
+          'aria-label': label,
+          autoComplete: 'off',
+          onKeyDown: handleKeyDown,
+        },
+      }}
+    />
+  );
+}
+
+export interface SessionSetRowProps {
+  readonly description: SessionSetDescription;
+  readonly exerciseName: string;
+  readonly actionsDisabled: boolean;
+  readonly renderInputs: (setLabel: string) => ReactNode;
+  readonly onAddDrop: () => void;
+  readonly onRemove: () => void;
+}
+
 export function SessionSetRow({
   description,
   exerciseName,
-  inputDisabled,
   actionsDisabled,
-  onWeightCommit,
-  onRepsCommit,
+  renderInputs,
   onAddDrop,
   onRemove,
 }: SessionSetRowProps) {
-  const weight = useBufferedNumber({
-    value: description.set.weight,
-    parse: parseWeightText,
-    onCommit: onWeightCommit,
-  });
-  const reps = useBufferedNumber({
-    value: description.set.reps,
-    parse: parseRepsText,
-    onCommit: onRepsCommit,
-  });
   const label = describeSetLabel(exerciseName, description);
   const setNumberLabel =
     description.kind === 'drop' ? '↳' : `Set ${description.setNumber}`;
-
-  const handleKeyDown =
-    (
-      input: BufferedNumberInput,
-    ): ((event: KeyboardEvent<HTMLInputElement>) => void) =>
-    (event) => {
-      input.onKeyDown(event);
-      if (event.key === 'Enter') {
-        moveToNextSetInput(event.currentTarget);
-      }
-    };
 
   return (
     <Box
@@ -168,26 +144,7 @@ export function SessionSetRow({
       >
         {setNumberLabel}
       </Typography>
-      <SetValueField
-        label={`${label} weight`}
-        inputMode="decimal"
-        input={weight}
-        disabled={inputDisabled}
-        onKeyDown={handleKeyDown(weight)}
-      />
-      <Typography variant="body2" aria-hidden sx={{ flexShrink: 0 }}>
-        lbs
-      </Typography>
-      <Typography variant="body2" aria-hidden sx={{ flexShrink: 0 }}>
-        ×
-      </Typography>
-      <SetValueField
-        label={`${label} reps`}
-        inputMode="numeric"
-        input={reps}
-        disabled={inputDisabled}
-        onKeyDown={handleKeyDown(reps)}
-      />
+      {renderInputs(label)}
       <IconButton
         type="button"
         size="small"

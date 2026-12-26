@@ -76,6 +76,7 @@ describe('storage runtime', () => {
       name: 'Runtime Exercise',
       nameKey: normalizeExerciseName('Runtime Exercise'),
       isCustom: true,
+      trackingType: 'weight_reps' as const,
       createdAt: timestamp,
       updatedAt: timestamp,
     };

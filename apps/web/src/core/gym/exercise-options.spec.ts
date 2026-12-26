@@ -16,6 +16,7 @@ function exercise(id: string, name: string) {
     name,
     nameKey: normalizeExerciseName(name),
     isCustom: false,
+    trackingType: 'weight_reps' as const,
     createdAt: TIMESTAMP,
     updatedAt: TIMESTAMP,
   };

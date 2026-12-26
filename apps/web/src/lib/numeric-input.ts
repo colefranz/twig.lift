@@ -38,6 +38,10 @@ export function parseRepsText(text: string): NumericInputParseResult {
   return { status: 'valid', value };
 }
 
+export function parseDurationText(text: string): NumericInputParseResult {
+  return parseRepsText(text);
+}
+
 export function formatNumberInput(value: number | null): string {
   if (value === null || !Number.isFinite(value)) {
     return '';

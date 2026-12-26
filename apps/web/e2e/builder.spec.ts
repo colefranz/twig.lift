@@ -188,6 +188,48 @@ test('creates a workout with fuzzy and custom exercises and persists after reloa
   );
 });
 
+test('sets exercise tracking type in the builder and persists after reload', async ({
+  page,
+}) => {
+  await openAsUser(page, './create/');
+  const nameField = page.getByLabel('Workout Name');
+  const addField = page.getByLabel('Add Exercise');
+  await nameField.fill('Tracking Day');
+
+  await addField.fill('Calf Raise');
+  await page.getByRole('option', { name: 'Calf Raise', exact: true }).click();
+  const calfTracking = page.getByRole('button', {
+    name: 'Tracking type for Calf Raise',
+  });
+  await expect(calfTracking).toContainText('Weight & reps');
+  await calfTracking.click();
+  await page.getByRole('menuitem', { name: 'Time', exact: true }).click();
+  await expect(calfTracking).toContainText('Time');
+
+  await addField.fill('Landmine Press');
+  await page
+    .getByRole('option', { name: 'Landmine Press (new item)', exact: true })
+    .click();
+  const landmineTracking = page.getByRole('button', {
+    name: 'Tracking type for Landmine Press',
+  });
+  await expect(landmineTracking).toContainText('Weight & reps');
+
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page).toHaveURL(/\/home\/?$/);
+  await page.reload();
+
+  const card = page.getByRole('article', { name: 'Tracking Day' });
+  await card.getByRole('button', { name: 'Actions for Tracking Day' }).click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Tracking type for Calf Raise' }),
+  ).toContainText('Time');
+  await expect(
+    page.getByRole('button', { name: 'Tracking type for Landmine Press' }),
+  ).toContainText('Weight & reps');
+});
+
 test('reuses exact exercise names and disables already-added options', async ({
   page,
 }) => {

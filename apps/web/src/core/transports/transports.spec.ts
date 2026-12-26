@@ -27,6 +27,7 @@ const snapshot: StorageSnapshot = {
       name: 'Backup exercise',
       nameKey: 'backup exercise',
       isCustom: true,
+      trackingType: 'weight_reps',
       createdAt: '2026-12-12T09:00:00.000Z',
       updatedAt: '2026-12-12T09:00:00.000Z',
     },

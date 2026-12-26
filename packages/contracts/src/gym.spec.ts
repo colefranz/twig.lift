@@ -37,6 +37,7 @@ function exercise(
     name,
     nameKey: normalizeExerciseName(name),
     isCustom: false,
+    trackingType: 'weight_reps',
     createdAt: TIMESTAMP,
     updatedAt: TIMESTAMP,
     ...overrides,
@@ -60,6 +61,7 @@ function set(overrides: Partial<SessionSet> = {}): SessionSet {
     id: WORKING_SET_ID,
     weight: 100,
     reps: 5,
+    duration: null,
     parentSetId: null,
     ...overrides,
   };
@@ -78,6 +80,7 @@ function session(overrides: Partial<WorkoutSession> = {}): WorkoutSession {
       {
         id: EXERCISE_ENTRY_ID,
         exerciseId: 'ex-a',
+        trackingType: 'weight_reps',
         sets: [{ ...set(), id: WORKING_SET_ID }],
       },
     ],
@@ -94,11 +97,13 @@ function activeSession(overrides: Partial<WorkoutSession> = {}) {
       {
         id: EXERCISE_ENTRY_ID,
         exerciseId: 'ex-a',
+        trackingType: 'weight_reps',
         sets: [
           {
             id: PLACEHOLDER_SET_ID,
             weight: null,
             reps: null,
+            duration: null,
             parentSetId: null,
           },
         ],
@@ -143,6 +148,38 @@ describe('exerciseRecordSchema', () => {
     });
 
     expect(exerciseRecordSchema.parse(custom)).toEqual(custom);
+  });
+
+  it('defaults missing trackingType to weight_reps and accepts supported types', () => {
+    const legacy = exercise('ex-a');
+    const withoutTrackingType = {
+      id: legacy.id,
+      name: legacy.name,
+      nameKey: legacy.nameKey,
+      isCustom: legacy.isCustom,
+      createdAt: legacy.createdAt,
+      updatedAt: legacy.updatedAt,
+    };
+
+    expect(exerciseRecordSchema.parse(withoutTrackingType)).toMatchObject({
+      trackingType: 'weight_reps',
+    });
+    expect(
+      exerciseRecordSchema.parse(
+        exercise('ex-a', { trackingType: 'reps_only' }),
+      ).trackingType,
+    ).toBe('reps_only');
+    expect(
+      exerciseRecordSchema.parse(exercise('ex-a', { trackingType: 'time' }))
+        .trackingType,
+    ).toBe('time');
+    expect(() =>
+      exerciseRecordSchema.parse(
+        exercise('ex-a', {
+          trackingType: 'distance' as unknown as 'time',
+        }),
+      ),
+    ).toThrow();
   });
 
   it('accepts a max-length name whose normalized key expands in length', () => {
@@ -206,6 +243,7 @@ describe('session schemas', () => {
       id: DROP_SET_ID,
       weight: 80,
       reps: 8,
+      duration: null,
       parentSetId: WORKING_SET_ID,
     });
     const placeholder = set({
@@ -221,14 +259,38 @@ describe('session schemas', () => {
       sessionExerciseSchema.parse({
         id: EXERCISE_ENTRY_ID,
         exerciseId: 'barbell-bench-press',
+        trackingType: 'weight_reps',
         sets: [workingSet],
       }),
     ).toEqual({
       id: EXERCISE_ENTRY_ID,
       exerciseId: 'barbell-bench-press',
+      trackingType: 'weight_reps',
       sets: [workingSet],
     });
     expect(workoutSessionSchema.parse(session())).toEqual(session());
+  });
+
+  it('defaults missing trackingType and duration fields', () => {
+    const parsedSet = sessionSetSchema.parse({
+      id: WORKING_SET_ID,
+      weight: null,
+      reps: null,
+      parentSetId: null,
+    });
+    expect(parsedSet.duration).toBeNull();
+
+    const parsedExercise = sessionExerciseSchema.parse({
+      id: EXERCISE_ENTRY_ID,
+      exerciseId: 'ex-a',
+      sets: [parsedSet],
+    });
+    expect(parsedExercise.trackingType).toBe('weight_reps');
+
+    expect(
+      sessionSetSchema.parse(set({ duration: 45, weight: null, reps: null }))
+        .duration,
+    ).toBe(45);
   });
 
   it('rejects non-uuid nested ids and invalid set values', () => {
@@ -240,6 +302,8 @@ describe('session schemas', () => {
     expect(() => sessionSetSchema.parse(set({ weight: Number.NaN }))).toThrow();
     expect(() => sessionSetSchema.parse(set({ reps: 1.5 }))).toThrow();
     expect(() => sessionSetSchema.parse(set({ reps: -1 }))).toThrow();
+    expect(() => sessionSetSchema.parse(set({ duration: -1 }))).toThrow();
+    expect(() => sessionSetSchema.parse(set({ duration: 1.5 }))).toThrow();
   });
 });
 
@@ -263,12 +327,14 @@ describe('gymInvariantViolations', () => {
                 {
                   id: SECOND_EXERCISE_ENTRY_ID,
                   exerciseId: 'ex-b',
+                  trackingType: 'weight_reps',
                   sets: [
                     { ...set(), id: WORKING_SET_ID },
                     {
                       id: DROP_SET_ID,
                       weight: 80,
                       reps: 8,
+                      duration: null,
                       parentSetId: WORKING_SET_ID,
                     },
                   ],
@@ -344,16 +410,19 @@ describe('gymInvariantViolations', () => {
                 {
                   id: EXERCISE_ENTRY_ID,
                   exerciseId: 'ex-a',
+                  trackingType: 'weight_reps',
                   sets: [set()],
                 },
                 {
                   id: EXERCISE_ENTRY_ID,
                   exerciseId: 'ex-a',
+                  trackingType: 'weight_reps',
                   sets: [
                     {
                       id: DROP_SET_ID,
                       weight: 90,
                       reps: 5,
+                      duration: null,
                       parentSetId: null,
                     },
                   ],
@@ -379,6 +448,7 @@ describe('gymInvariantViolations', () => {
                 {
                   id: EXERCISE_ENTRY_ID,
                   exerciseId: 'missing',
+                  trackingType: 'weight_reps',
                   sets: [set()],
                 },
               ],
@@ -394,12 +464,14 @@ describe('gymInvariantViolations', () => {
       id: DROP_SET_ID,
       weight: 80,
       reps: 8,
+      duration: null,
       parentSetId: WORKING_SET_ID,
     };
     const orphanDrop: SessionSet = {
       id: PLACEHOLDER_SET_ID,
       weight: 70,
       reps: 10,
+      duration: null,
       parentSetId: DROP_SET_ID,
     };
 
@@ -412,6 +484,7 @@ describe('gymInvariantViolations', () => {
                 {
                   id: EXERCISE_ENTRY_ID,
                   exerciseId: 'ex-a',
+                  trackingType: 'weight_reps',
                   sets: [nestedDrop, set()],
                 },
               ],
@@ -432,6 +505,7 @@ describe('gymInvariantViolations', () => {
                 {
                   id: EXERCISE_ENTRY_ID,
                   exerciseId: 'ex-a',
+                  trackingType: 'weight_reps',
                   sets: [set(), nestedDrop, orphanDrop],
                 },
               ],
@@ -454,6 +528,7 @@ describe('gymInvariantViolations', () => {
                 {
                   id: EXERCISE_ENTRY_ID,
                   exerciseId: 'ex-a',
+                  trackingType: 'weight_reps',
                   sets: [set()],
                 },
               ],
@@ -474,11 +549,13 @@ describe('gymInvariantViolations', () => {
                 {
                   id: EXERCISE_ENTRY_ID,
                   exerciseId: 'ex-a',
+                  trackingType: 'weight_reps',
                   sets: [
                     {
                       id: WORKING_SET_ID,
                       weight: null,
                       reps: null,
+                      duration: null,
                       parentSetId: null,
                     },
                   ],
@@ -501,11 +578,13 @@ describe('gymInvariantViolations', () => {
                 {
                   id: EXERCISE_ENTRY_ID,
                   exerciseId: 'ex-a',
+                  trackingType: 'weight_reps',
                   sets: [
                     {
                       id: DROP_SET_ID,
                       weight: null,
                       reps: null,
+                      duration: null,
                       parentSetId: WORKING_SET_ID,
                     },
                     set(),
@@ -534,11 +613,13 @@ describe('gymInvariantViolations', () => {
                 {
                   id: SECOND_EXERCISE_ENTRY_ID,
                   exerciseId: 'ex-a',
+                  trackingType: 'weight_reps',
                   sets: [
                     {
                       id: DROP_SET_ID,
                       weight: null,
                       reps: null,
+                      duration: null,
                       parentSetId: null,
                     },
                   ],
@@ -589,6 +670,7 @@ describe('sessionInvariantViolations', () => {
             {
               id: EXERCISE_ENTRY_ID,
               exerciseId: 'ex-a',
+              trackingType: 'weight_reps',
               sets: [set()],
             },
           ],
@@ -605,11 +687,13 @@ describe('sessionInvariantViolations', () => {
             {
               id: EXERCISE_ENTRY_ID,
               exerciseId: 'ex-a',
+              trackingType: 'weight_reps',
               sets: [
                 {
                   id: PLACEHOLDER_SET_ID,
                   weight: 100,
                   reps: null,
+                  duration: null,
                   parentSetId: null,
                 },
               ],
@@ -619,5 +703,49 @@ describe('sessionInvariantViolations', () => {
         new Set(['ex-a']),
       ),
     ).toEqual([]);
+  });
+
+  it('applies tracking-type metrics to active and completed invariants', () => {
+    const completedTime = session({
+      exercises: [
+        {
+          id: EXERCISE_ENTRY_ID,
+          exerciseId: 'ex-a',
+          trackingType: 'time',
+          sets: [
+            {
+              id: WORKING_SET_ID,
+              weight: null,
+              reps: null,
+              duration: 45,
+              parentSetId: null,
+            },
+          ],
+        },
+      ],
+    });
+    const activeReps = activeSession({
+      exercises: [
+        {
+          id: EXERCISE_ENTRY_ID,
+          exerciseId: 'ex-a',
+          trackingType: 'reps_only',
+          sets: [
+            {
+              id: PLACEHOLDER_SET_ID,
+              weight: null,
+              reps: 12,
+              duration: null,
+              parentSetId: null,
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(sessionInvariantViolations(completedTime)).toEqual([]);
+    expect(sessionInvariantViolations(activeReps)).toContain(
+      `Active session ${SESSION_ID} exercise ${EXERCISE_ENTRY_ID} must end with an incomplete working set`,
+    );
   });
 });

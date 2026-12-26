@@ -101,6 +101,7 @@ function exercise(
     name,
     nameKey: normalizeExerciseName(name),
     isCustom: false,
+    trackingType: 'weight_reps',
     createdAt: TIMESTAMP,
     updatedAt: TIMESTAMP,
     ...overrides,
@@ -124,14 +125,27 @@ function template(
 }
 
 function placeholderSet(id: string): SessionSet {
-  return { id, weight: null, reps: null, parentSetId: null };
+  return {
+    id,
+    weight: null,
+    reps: null,
+    duration: null,
+    parentSetId: null,
+  };
 }
 
 function workingSet(
   id: string,
   overrides: Partial<SessionSet> = {},
 ): SessionSet {
-  return { id, weight: 100, reps: 5, parentSetId: null, ...overrides };
+  return {
+    id,
+    weight: 100,
+    reps: 5,
+    duration: null,
+    parentSetId: null,
+    ...overrides,
+  };
 }
 
 function activeSession(
@@ -153,6 +167,7 @@ function activeSession(
       {
         id: exerciseEntryId,
         exerciseId,
+        trackingType: 'weight_reps',
         sets: [placeholderSet(setId)],
       },
     ],
@@ -179,6 +194,7 @@ function completedSession(
       {
         id: exerciseEntryId,
         exerciseId,
+        trackingType: 'weight_reps',
         sets: [workingSet(setId)],
       },
     ],
@@ -375,7 +391,14 @@ describe('snapshot service', () => {
       updatedAt: LATER,
     });
     const orderedSession = completedSession(S2, SE2, SET1, EX_A, {
-      exercises: [{ id: SE2, exerciseId: EX_A, sets: [working, drop] }],
+      exercises: [
+        {
+          id: SE2,
+          exerciseId: EX_A,
+          trackingType: 'weight_reps',
+          sets: [working, drop],
+        },
+      ],
     });
 
     const normalizedSessions = normalizeSnapshot(
