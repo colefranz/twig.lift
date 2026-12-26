@@ -57,7 +57,10 @@ describe('seedExerciseCatalog', () => {
     expect(byId.get('barbell-bench-press')).toBe('weight_reps');
     expect(byId.get('push-up')).toBe('reps_only');
     expect(byId.get('sit-up')).toBe('reps_only');
+    expect(byId.get('v-up')).toBe('reps_only');
+    expect(byId.get('cable-crunch')).toBe('weight_reps');
     expect(byId.get('plank')).toBe('time');
+    expect(byId.get('hollow-body-hold')).toBe('time');
     expect(
       BUILT_IN_EXERCISES.every((entry) =>
         ['weight_reps', 'reps_only', 'time'].includes(entry.trackingType),

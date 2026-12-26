@@ -165,7 +165,7 @@ function ActiveWorkoutSession({
     Record<string, ExerciseRecord>
   >({});
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
-    () => new Set(session.exercises[0] ? [session.exercises[0].id] : []),
+    () => new Set(session.exercises.map((exercise) => exercise.id)),
   );
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);

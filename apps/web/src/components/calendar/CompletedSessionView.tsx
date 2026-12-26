@@ -72,7 +72,7 @@ interface SessionDetailProps {
 
 function SessionDetail({ session, exercises }: SessionDetailProps) {
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
-    () => new Set(session.exercises[0] ? [session.exercises[0].id] : []),
+    () => new Set(session.exercises.map((exercise) => exercise.id)),
   );
   const exerciseById = useMemo(
     () =>
