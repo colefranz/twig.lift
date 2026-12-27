@@ -30,6 +30,7 @@ import {
 import { useSessionCommandQueue } from '../../hooks/useSessionCommandQueue';
 import { useShareWorkout } from '../../hooks/useShareWorkout';
 import { formatRelativeTime } from '../../lib/relative-time';
+import { SAFE_AREA_BOTTOM } from '../../lib/safe-area';
 import { useStorageState } from '../../lib/storage/storage-context';
 import { ErrorPanel } from '../screen/ErrorPanel';
 import { LoadingState } from '../screen/LoadingState';
@@ -368,6 +369,7 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
             open
             autoHideDuration={6000}
             anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+            sx={{ bottom: { xs: `calc(72px + ${SAFE_AREA_BOTTOM})`, md: 24 } }}
             onClose={(_, reason) => {
               if (reason === 'clickaway') {
                 return;
