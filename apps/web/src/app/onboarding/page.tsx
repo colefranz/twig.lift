@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AppLoadingOverlay } from '../../components/AppLoadingOverlay';
 import { OnboardingFlow } from '../../components/onboarding/OnboardingFlow';
 import { StorageErrorState } from '../../components/StorageErrorState';
@@ -20,8 +20,9 @@ export default function OnboardingPage() {
   const router = useRouter();
   const user = useActiveUser();
   const failure = useStorageFailure();
+  const [pendingPath] = useState(() => pendingSharedWorkoutPath() ?? '/home');
   const signedIn = typeof user === 'string';
-  const exitHref = signedIn ? (pendingSharedWorkoutPath() ?? '/home') : '/';
+  const exitHref = signedIn ? pendingPath : '/';
   const shouldRedirect = signedIn && browserIdentity.isOnboardingComplete();
 
   useEffect(() => {

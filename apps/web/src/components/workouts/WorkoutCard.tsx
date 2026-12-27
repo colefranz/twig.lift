@@ -24,7 +24,6 @@ export interface WorkoutCardProps {
   readonly onStart: (template: WorkoutTemplate) => void;
   readonly onShare: (template: WorkoutTemplate) => void;
   readonly onDelete: (template: WorkoutTemplate) => void;
-  readonly onMenuOpen?: () => void;
 }
 
 export function WorkoutCard({
@@ -34,7 +33,6 @@ export function WorkoutCard({
   onStart,
   onShare,
   onDelete,
-  onMenuOpen,
 }: WorkoutCardProps) {
   const menuButtonId = useId();
   const menuId = useId();
@@ -79,7 +77,6 @@ export function WorkoutCard({
                 aria-controls={menuOpen ? menuId : undefined}
                 aria-expanded={menuOpen ? 'true' : undefined}
                 onClick={(event) => {
-                  onMenuOpen?.();
                   setMenuAnchor(event.currentTarget as HTMLElement);
                 }}
               >

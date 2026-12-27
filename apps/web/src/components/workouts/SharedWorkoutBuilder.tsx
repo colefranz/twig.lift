@@ -1,11 +1,10 @@
 'use client';
 
 import type { ExerciseRecord, SharedWorkout } from '@branz/contracts';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   clearPendingShareCode,
   decodeSharedWorkout,
-  draftFromSharedWorkout,
   mergeExerciseCatalog,
   readPendingShareCode,
   sharedWorkoutErrorMessage,
@@ -27,13 +26,11 @@ const NO_EXERCISES: readonly ExerciseRecord[] = [];
 type SharedWorkoutOutcome =
   | {
       readonly attempt: number;
-      readonly code: string;
       readonly status: 'error';
       readonly message: string;
     }
   | {
       readonly attempt: number;
-      readonly code: string;
       readonly status: 'ready';
       readonly workout: SharedWorkout;
       readonly resolved: readonly ExerciseRecord[];
@@ -48,15 +45,10 @@ export function SharedWorkoutBuilder({
   code,
   renderPage,
 }: SharedWorkoutBuilderProps) {
-  const findOrCreateExercises = useFindOrCreateExercises();
+  const { mutateAsync: resolveExercises } = useFindOrCreateExercises();
   const exercisesQuery = useExercises();
-  const resolveExercises = useRef(findOrCreateExercises.mutateAsync);
   const [attempt, setAttempt] = useState(0);
   const [outcome, setOutcome] = useState<SharedWorkoutOutcome | null>(null);
-
-  useEffect(() => {
-    resolveExercises.current = findOrCreateExercises.mutateAsync;
-  }, [findOrCreateExercises.mutateAsync]);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,7 +63,6 @@ export function SharedWorkoutBuilder({
           }
           setOutcome({
             attempt,
-            code,
             status: 'error',
             message: sharedWorkoutErrorMessage(error),
           });
@@ -85,12 +76,11 @@ export function SharedWorkoutBuilder({
 
       let resolved: ExerciseRecord[];
       try {
-        resolved = await resolveExercises.current(workout.exercises);
+        resolved = await resolveExercises(workout.exercises);
       } catch (error) {
         if (!cancelled) {
           setOutcome({
             attempt,
-            code,
             status: 'error',
             message: commandErrorMessage(
               error,
@@ -108,7 +98,6 @@ export function SharedWorkoutBuilder({
       clearPendingShareCode();
       setOutcome({
         attempt,
-        code,
         status: 'ready',
         workout,
         resolved,
@@ -117,12 +106,9 @@ export function SharedWorkoutBuilder({
     return () => {
       cancelled = true;
     };
-  }, [code, attempt]);
+  }, [code, attempt, resolveExercises]);
 
-  const current =
-    outcome && outcome.attempt === attempt && outcome.code === code
-      ? outcome
-      : null;
+  const current = outcome && outcome.attempt === attempt ? outcome : null;
   const catalog = exercisesQuery.data;
   const resolved =
     current?.status === 'ready' ? current.resolved : NO_EXERCISES;
@@ -161,9 +147,11 @@ export function SharedWorkoutBuilder({
 
   return (
     <WorkoutBuilderForm
-      key={code}
       template={null}
-      initialDraft={draftFromSharedWorkout(current.workout, current.resolved)}
+      initialDraft={{
+        name: current.workout.name,
+        exerciseIds: current.resolved.map((exercise) => exercise.id),
+      }}
       exercises={exercises}
       renderPage={renderPage}
     />

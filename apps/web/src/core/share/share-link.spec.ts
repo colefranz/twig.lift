@@ -1,7 +1,10 @@
-import { normalizeExerciseName, type ExerciseRecord } from '@branz/contracts';
-import { describe, expect, it, vi } from 'vitest';
 import {
-  copySharedWorkoutLink,
+  normalizeExerciseName,
+  type ExerciseRecord,
+  type WorkoutTemplate,
+} from '@branz/contracts';
+import { describe, expect, it } from 'vitest';
+import {
   createSharedWorkoutLink,
   prepareSharedWorkoutLinks,
 } from './share-link';
@@ -35,6 +38,21 @@ const exercises = [
 ];
 
 const template = { name: 'Push day', exerciseIds: ['ex-3', 'ex-1'] };
+
+function workoutTemplate(
+  id: string,
+  name: string,
+  exerciseIds: string[],
+): WorkoutTemplate {
+  return {
+    id,
+    name,
+    exerciseIds,
+    createdAt: TIMESTAMP,
+    updatedAt: TIMESTAMP,
+    deletedAt: null,
+  };
+}
 
 describe('createSharedWorkoutLink', () => {
   it('encodes the template in exercise order into an absolute link', async () => {
@@ -74,64 +92,11 @@ describe('createSharedWorkoutLink', () => {
   });
 });
 
-describe('copySharedWorkoutLink', () => {
-  it('copies the absolute share link to the clipboard', async () => {
-    const writeText = vi.fn<(text: string) => Promise<void>>(
-      async () => undefined,
-    );
-
-    await copySharedWorkoutLink(
-      template,
-      exercises,
-      'https://example.com',
-      { writeText },
-      '',
-    );
-
-    expect(writeText).toHaveBeenCalledOnce();
-    const [link] = writeText.mock.calls[0]!;
-    expect(link.startsWith('https://example.com/create/?share=')).toBe(true);
-  });
-
-  it('rejects a missing exercise without writing to the clipboard', async () => {
-    const writeText = vi.fn(async () => undefined);
-
-    await expect(
-      copySharedWorkoutLink(
-        { name: 'Push day', exerciseIds: ['ex-1', 'missing'] },
-        exercises,
-        'https://example.com',
-        { writeText },
-        '',
-      ),
-    ).rejects.toThrow(SHARED_WORKOUT_MISSING_EXERCISE_MESSAGE);
-    expect(writeText).not.toHaveBeenCalled();
-  });
-
-  it('propagates clipboard write failures', async () => {
-    const failure = new Error('denied');
-
-    await expect(
-      copySharedWorkoutLink(
-        template,
-        exercises,
-        'https://example.com',
-        {
-          writeText: async () => {
-            throw failure;
-          },
-        },
-        '',
-      ),
-    ).rejects.toBe(failure);
-  });
-});
-
 describe('prepareSharedWorkoutLinks', () => {
   it('prepares ready links and preserves missing exercise errors', async () => {
     const templates = [
-      { id: 'tpl-1', name: 'Push day', exerciseIds: ['ex-3', 'ex-1'] },
-      { id: 'tpl-2', name: 'Broken day', exerciseIds: ['missing'] },
+      workoutTemplate('tpl-1', 'Push day', ['ex-3', 'ex-1']),
+      workoutTemplate('tpl-2', 'Broken day', ['missing']),
     ];
 
     const prepared = await prepareSharedWorkoutLinks(

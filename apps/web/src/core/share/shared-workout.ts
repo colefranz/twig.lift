@@ -8,7 +8,6 @@ import {
 import { createTransferCodec, isBackupError } from '@branz/local-first/backup';
 import { withBasePath } from '../../lib/base-path';
 import { APP_ERROR_CODES, AppError } from '../app-error';
-import type { WorkoutDraft } from '../gym/template-draft';
 
 export const SHARED_WORKOUT_TRANSFER_PREFIX = 'twiglift-workout1.';
 
@@ -37,11 +36,7 @@ function invalidSharedWorkoutError(message = INVALID_SHARED_WORKOUT_MESSAGE) {
 export async function encodeSharedWorkout(
   workout: SharedWorkout,
 ): Promise<string> {
-  const parsed = sharedWorkoutSchema.safeParse(workout);
-  if (!parsed.success) {
-    throw invalidSharedWorkoutError();
-  }
-  return codec.encode(parsed.data);
+  return codec.encode(workout);
 }
 
 export async function decodeSharedWorkout(raw: string): Promise<SharedWorkout> {
@@ -102,16 +97,6 @@ export function buildSharedWorkout(
     throw invalidSharedWorkoutError();
   }
   return parsed.data;
-}
-
-export function draftFromSharedWorkout(
-  workout: Pick<SharedWorkout, 'name'>,
-  resolved: readonly ExerciseRecord[],
-): WorkoutDraft {
-  return {
-    name: workout.name,
-    exerciseIds: resolved.map((exercise) => exercise.id),
-  };
 }
 
 export function mergeExerciseCatalog(

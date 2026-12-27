@@ -146,7 +146,6 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
     activeQuery.isError || templatesQuery.isError || exercisesQuery.isError;
 
   const openConflict = (template: WorkoutTemplate) => {
-    shareWorkout.clearNotice();
     setConflictError(null);
     setStartTarget(template);
   };
@@ -157,7 +156,6 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   };
 
   const handleStart = (template: WorkoutTemplate) => {
-    shareWorkout.clearNotice();
     setActionError(null);
     if (activeSession) {
       openConflict(template);
@@ -206,7 +204,6 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   };
 
   const handleRequestCancel = () => {
-    shareWorkout.clearNotice();
     setActionError(null);
     setCancelOpen(true);
   };
@@ -243,7 +240,6 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   };
 
   const handleRequestDelete = (template: WorkoutTemplate) => {
-    shareWorkout.clearNotice();
     setActionError(null);
     setDeleteTarget(template);
   };
@@ -326,7 +322,6 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
                           !shareWorkout.canShare(template.id) ||
                           shareWorkout.isSharing
                         }
-                        onMenuOpen={shareWorkout.dismissNotice}
                         onStart={handleStart}
                         onShare={handleShare}
                         onDelete={handleRequestDelete}
