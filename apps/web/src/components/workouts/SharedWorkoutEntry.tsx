@@ -9,6 +9,7 @@ import {
 } from '../../core/share';
 import { useStorageFailure } from '../../hooks/useStorageFailure';
 import { useActiveUser } from '../../lib/auth';
+import { useStorageState } from '../../lib/storage/storage-context';
 import { AppLoadingOverlay } from '../AppLoadingOverlay';
 import { StorageErrorState } from '../StorageErrorState';
 import { ErrorPanel } from '../screen/ErrorPanel';
@@ -36,7 +37,9 @@ export function SharedWorkoutEntry({
   const router = useRouter();
   const user = useActiveUser();
   const failure = useStorageFailure();
-  const signedOut = user === null && !failure.isError;
+  const storageState = useStorageState();
+  const storageReady = storageState.status === 'ready';
+  const signedOut = storageReady && user === null && !failure.isError;
   const [outcome, setOutcome] = useState<SignedOutOutcome | null>(null);
 
   useEffect(() => {
@@ -80,7 +83,7 @@ export function SharedWorkoutEntry({
     );
   }
 
-  if (user === undefined) {
+  if (!storageReady || user === undefined) {
     return <AppLoadingOverlay />;
   }
 
