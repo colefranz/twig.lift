@@ -171,7 +171,7 @@ describe('clipboard writer', () => {
   };
 
   it('writes raw text through an injected clipboard', async () => {
-    const writeText = vi.fn(async (_text: string) => undefined);
+    const writeText = vi.fn(async () => undefined);
     const clipboard = createClipboardWriter(messages, { writeText });
 
     await clipboard.writeText('https://example.com/create/?share=abc');
@@ -182,7 +182,7 @@ describe('clipboard writer', () => {
   });
 
   it('invokes the underlying writer synchronously', () => {
-    const writeText = vi.fn(async (_text: string) => undefined);
+    const writeText = vi.fn(async () => undefined);
     const clipboard = createClipboardWriter(messages, { writeText });
 
     const pending = clipboard.writeText('hello');
@@ -192,7 +192,7 @@ describe('clipboard writer', () => {
   });
 
   it('resolves the browser clipboard lazily on each write', async () => {
-    const writeText = vi.fn(async (_text: string) => undefined);
+    const writeText = vi.fn(async () => undefined);
     const clipboard = createClipboardWriter(messages);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
 
