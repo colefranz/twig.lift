@@ -76,7 +76,9 @@ describe('createSharedWorkoutLink', () => {
 
 describe('copySharedWorkoutLink', () => {
   it('copies the absolute share link to the clipboard', async () => {
-    const writeText = vi.fn(async (_text: string) => undefined);
+    const writeText = vi.fn<(text: string) => Promise<void>>(
+      async () => undefined,
+    );
 
     await copySharedWorkoutLink(
       template,
@@ -92,7 +94,7 @@ describe('copySharedWorkoutLink', () => {
   });
 
   it('rejects a missing exercise without writing to the clipboard', async () => {
-    const writeText = vi.fn(async (_text: string) => undefined);
+    const writeText = vi.fn(async () => undefined);
 
     await expect(
       copySharedWorkoutLink(
