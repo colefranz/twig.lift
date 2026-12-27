@@ -4,8 +4,9 @@ import type { WorkoutSession } from '@branz/contracts';
 import {
   Box,
   Button,
-  ButtonBase,
   Card,
+  CardActionArea,
+  CardContent,
   Dialog,
   DialogActions,
   DialogContent,
@@ -59,47 +60,43 @@ export function SessionPickerDialog({
             {sessions.map((session) => (
               <Box component="li" key={session.id}>
                 <Card variant="outlined">
-                  <ButtonBase
+                  <CardActionArea
                     component={Link}
                     href={sessionHref(session.id)}
                     onClick={onClose}
-                    sx={{
-                      display: 'flex',
-                      width: '100%',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 2,
-                      px: 2,
-                      py: 1.5,
-                      textAlign: 'left',
-                    }}
                   >
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography
-                        component="span"
-                        variant="subtitle1"
-                        sx={{ display: 'block' }}
+                    <CardContent>
+                      <Stack
+                        direction="row"
+                        spacing={2}
+                        sx={{
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                        }}
                       >
-                        {session.name}
-                      </Typography>
-                      <Typography
-                        component="span"
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{ display: 'block' }}
-                      >
-                        {formatSessionDate(sessionTimestamp(session))}
-                      </Typography>
-                    </Box>
-                    <Typography
-                      component="span"
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ flexShrink: 0 }}
-                    >
-                      {formatExerciseCount(session.exercises.length)}
-                    </Typography>
-                  </ButtonBase>
+                        <Stack spacing={0.25} sx={{ minWidth: 0 }}>
+                          <Typography component="span" variant="subtitle1">
+                            {session.name}
+                          </Typography>
+                          <Typography
+                            component="span"
+                            variant="body2"
+                            color="text.secondary"
+                          >
+                            {formatSessionDate(sessionTimestamp(session))}
+                          </Typography>
+                        </Stack>
+                        <Typography
+                          component="span"
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ flexShrink: 0 }}
+                        >
+                          {formatExerciseCount(session.exercises.length)}
+                        </Typography>
+                      </Stack>
+                    </CardContent>
+                  </CardActionArea>
                 </Card>
               </Box>
             ))}
