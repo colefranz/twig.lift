@@ -12,20 +12,23 @@ import {
 import { SessionSetRow, SessionSetValueField } from './SessionSetRow';
 
 interface SetInputsProps {
+  readonly trackingType: TrackingType;
   readonly label: string;
   readonly set: SessionSet;
   readonly disabled: boolean;
-  readonly onWeightCommit: (weight: number | null) => Promise<void> | void;
-  readonly onRepsCommit: (reps: number | null) => Promise<void> | void;
-  readonly onDurationCommit: (duration: number | null) => Promise<void> | void;
+  readonly onWeightCommit?: (weight: number | null) => Promise<void> | void;
+  readonly onRepsCommit?: (reps: number | null) => Promise<void> | void;
+  readonly onDurationCommit?: (duration: number | null) => Promise<void> | void;
 }
 
-function WeightedSetInputs({
+function SetInputs({
+  trackingType,
   label,
   set,
   disabled,
   onWeightCommit,
   onRepsCommit,
+  onDurationCommit,
 }: SetInputsProps) {
   const weight = useBufferedNumber({
     value: set.weight,
@@ -37,6 +40,43 @@ function WeightedSetInputs({
     parse: parseRepsText,
     onCommit: onRepsCommit,
   });
+  const duration = useBufferedNumber({
+    value: set.duration,
+    parse: parseDurationText,
+    onCommit: onDurationCommit,
+  });
+
+  if (trackingType === 'reps_only') {
+    return (
+      <>
+        <SessionSetValueField
+          label={`${label} reps`}
+          inputMode="numeric"
+          input={reps}
+          disabled={disabled}
+        />
+        <Typography variant="body2" aria-hidden sx={{ flexShrink: 0 }}>
+          reps
+        </Typography>
+      </>
+    );
+  }
+
+  if (trackingType === 'time') {
+    return (
+      <>
+        <SessionSetValueField
+          label={`${label} duration`}
+          inputMode="numeric"
+          input={duration}
+          disabled={disabled}
+        />
+        <Typography variant="body2" aria-hidden sx={{ flexShrink: 0 }}>
+          sec
+        </Typography>
+      </>
+    );
+  }
 
   return (
     <>
@@ -62,71 +102,17 @@ function WeightedSetInputs({
   );
 }
 
-function RepsOnlySetInputs({
-  label,
-  set,
-  disabled,
-  onRepsCommit,
-}: SetInputsProps) {
-  const reps = useBufferedNumber({
-    value: set.reps,
-    parse: parseRepsText,
-    onCommit: onRepsCommit,
-  });
-
-  return (
-    <>
-      <SessionSetValueField
-        label={`${label} reps`}
-        inputMode="numeric"
-        input={reps}
-        disabled={disabled}
-      />
-      <Typography variant="body2" aria-hidden sx={{ flexShrink: 0 }}>
-        reps
-      </Typography>
-    </>
-  );
-}
-
-function TimeSetInputs({
-  label,
-  set,
-  disabled,
-  onDurationCommit,
-}: SetInputsProps) {
-  const duration = useBufferedNumber({
-    value: set.duration,
-    parse: parseDurationText,
-    onCommit: onDurationCommit,
-  });
-
-  return (
-    <>
-      <SessionSetValueField
-        label={`${label} duration`}
-        inputMode="numeric"
-        input={duration}
-        disabled={disabled}
-      />
-      <Typography variant="body2" aria-hidden sx={{ flexShrink: 0 }}>
-        sec
-      </Typography>
-    </>
-  );
-}
-
 export interface TrackingSetRowProps {
   readonly trackingType: TrackingType;
   readonly description: SessionSetDescription;
   readonly exerciseName: string;
   readonly inputDisabled: boolean;
   readonly actionsDisabled: boolean;
-  readonly onWeightCommit: (weight: number | null) => Promise<void> | void;
-  readonly onRepsCommit: (reps: number | null) => Promise<void> | void;
-  readonly onDurationCommit: (duration: number | null) => Promise<void> | void;
-  readonly onAddDrop: () => void;
-  readonly onRemove: () => void;
+  readonly onWeightCommit?: (weight: number | null) => Promise<void> | void;
+  readonly onRepsCommit?: (reps: number | null) => Promise<void> | void;
+  readonly onDurationCommit?: (duration: number | null) => Promise<void> | void;
+  readonly onAddDrop?: () => void;
+  readonly onRemove?: () => void;
 }
 
 export function TrackingSetRow({
@@ -148,42 +134,18 @@ export function TrackingSetRow({
       actionsDisabled={actionsDisabled}
       onAddDrop={onAddDrop}
       onRemove={onRemove}
-      renderInputs={(label) => {
-        if (trackingType === 'reps_only') {
-          return (
-            <RepsOnlySetInputs
-              label={label}
-              set={description.set}
-              disabled={inputDisabled}
-              onWeightCommit={onWeightCommit}
-              onRepsCommit={onRepsCommit}
-              onDurationCommit={onDurationCommit}
-            />
-          );
-        }
-        if (trackingType === 'time') {
-          return (
-            <TimeSetInputs
-              label={label}
-              set={description.set}
-              disabled={inputDisabled}
-              onWeightCommit={onWeightCommit}
-              onRepsCommit={onRepsCommit}
-              onDurationCommit={onDurationCommit}
-            />
-          );
-        }
-        return (
-          <WeightedSetInputs
-            label={label}
-            set={description.set}
-            disabled={inputDisabled}
-            onWeightCommit={onWeightCommit}
-            onRepsCommit={onRepsCommit}
-            onDurationCommit={onDurationCommit}
-          />
-        );
-      }}
+      renderInputs={(label) => (
+        <SetInputs
+          key={trackingType}
+          trackingType={trackingType}
+          label={label}
+          set={description.set}
+          disabled={inputDisabled}
+          onWeightCommit={onWeightCommit}
+          onRepsCommit={onRepsCommit}
+          onDurationCommit={onDurationCommit}
+        />
+      )}
     />
   );
 }

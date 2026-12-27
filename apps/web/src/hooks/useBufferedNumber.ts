@@ -17,7 +17,7 @@ import {
 export interface UseBufferedNumberOptions {
   readonly value: number | null;
   readonly parse: (text: string) => NumericInputParseResult;
-  readonly onCommit: (value: number | null) => Promise<void> | void;
+  readonly onCommit?: (value: number | null) => Promise<void> | void;
 }
 
 export interface BufferedNumberInput {
@@ -49,6 +49,9 @@ export function useBufferedNumber({
   }
 
   const commit = (next: number | null) => {
+    if (!onCommit) {
+      return;
+    }
     setInFlight((count) => count + 1);
     const settle = () => {
       setInFlight((count) => Math.max(0, count - 1));

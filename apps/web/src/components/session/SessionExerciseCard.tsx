@@ -25,7 +25,7 @@ export interface SessionExerciseCardProps {
   readonly expanded: boolean;
   readonly structuralDisabled: boolean;
   readonly onToggle: () => void;
-  readonly onRemove: () => void;
+  readonly onRemove?: () => void;
   readonly trackingTypeControl?: ReactNode;
   readonly renderSetRow: (description: SessionSetDescription) => ReactNode;
 }
@@ -112,7 +112,7 @@ export function SessionExerciseCard({
           type="button"
           aria-label={`Remove ${exerciseName}`}
           size="small"
-          disabled={structuralDisabled}
+          disabled={structuralDisabled || !onRemove}
           onClick={onRemove}
           sx={{ minWidth: 44, minHeight: 44 }}
         >

@@ -110,8 +110,8 @@ export interface SessionSetRowProps {
   readonly exerciseName: string;
   readonly actionsDisabled: boolean;
   readonly renderInputs: (setLabel: string) => ReactNode;
-  readonly onAddDrop: () => void;
-  readonly onRemove: () => void;
+  readonly onAddDrop?: () => void;
+  readonly onRemove?: () => void;
 }
 
 export function SessionSetRow({
@@ -149,7 +149,7 @@ export function SessionSetRow({
         type="button"
         size="small"
         aria-label={`Add drop set to ${label}`}
-        disabled={!description.canAddDrop || actionsDisabled}
+        disabled={!description.canAddDrop || actionsDisabled || !onAddDrop}
         onClick={onAddDrop}
         sx={{ flexShrink: 0 }}
       >
@@ -159,7 +159,7 @@ export function SessionSetRow({
         type="button"
         size="small"
         aria-label={`Remove ${label}`}
-        disabled={!description.canDelete || actionsDisabled}
+        disabled={!description.canDelete || actionsDisabled || !onRemove}
         onClick={onRemove}
         sx={{ flexShrink: 0 }}
       >

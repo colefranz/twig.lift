@@ -2,15 +2,15 @@
 
 import type { ExerciseRecord, WorkoutSession } from '@branz/contracts';
 import { Stack, Typography } from '@mui/material';
-import { useMemo, useState } from 'react';
 import { useCompletedSessions, useExercises } from '../../hooks/useGymQueries';
 import { formatSessionDate } from '../../lib/format-date';
 import { useStorageState } from '../../lib/storage/storage-context';
 import { ErrorPanel } from '../screen/ErrorPanel';
 import { LoadingState } from '../screen/LoadingState';
 import type { RenderPage } from '../screen/page-model';
-import { SessionExerciseCard } from '../session/SessionExerciseCard';
+import { SessionExerciseList } from '../session/SessionExerciseList';
 import { TrackingSetRow } from '../session/TrackingSetRow';
+import { useExpandedExerciseIds } from '../session/useExpandedExerciseIds';
 
 interface SessionDetailProps {
   readonly session: WorkoutSession;
@@ -19,26 +19,9 @@ interface SessionDetailProps {
 }
 
 function SessionDetail({ session, exercises, renderPage }: SessionDetailProps) {
-  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
-    () => new Set(session.exercises.map((exercise) => exercise.id)),
+  const { expandedIds, toggle } = useExpandedExerciseIds(
+    session.exercises.map((exercise) => exercise.id),
   );
-  const exerciseById = useMemo(
-    () =>
-      new Map(exercises.map((exercise) => [exercise.id, exercise] as const)),
-    [exercises],
-  );
-
-  const handleToggle = (sessionExerciseId: string) => {
-    setExpandedIds((previous) => {
-      const next = new Set(previous);
-      if (next.has(sessionExerciseId)) {
-        next.delete(sessionExerciseId);
-      } else {
-        next.add(sessionExerciseId);
-      }
-      return next;
-    });
-  };
 
   return renderPage({
     title: session.name,
@@ -47,36 +30,22 @@ function SessionDetail({ session, exercises, renderPage }: SessionDetailProps) {
         <Typography variant="body2" color="text.secondary">
           {formatSessionDate(session.completedAt ?? session.startedAt)}
         </Typography>
-        {session.exercises.map((exerciseEntry) => {
-          const exercise = exerciseById.get(exerciseEntry.exerciseId);
-          const exerciseName = exercise?.name ?? 'Unknown exercise';
-          const trackingType = exerciseEntry.trackingType;
-          return (
-            <SessionExerciseCard
-              key={exerciseEntry.id}
-              exerciseEntry={exerciseEntry}
-              exerciseName={exerciseName}
-              expanded={expandedIds.has(exerciseEntry.id)}
-              structuralDisabled
-              onToggle={() => handleToggle(exerciseEntry.id)}
-              onRemove={() => {}}
-              renderSetRow={(description) => (
-                <TrackingSetRow
-                  trackingType={trackingType}
-                  description={description}
-                  exerciseName={exerciseName}
-                  inputDisabled
-                  actionsDisabled
-                  onWeightCommit={() => {}}
-                  onRepsCommit={() => {}}
-                  onDurationCommit={() => {}}
-                  onAddDrop={() => {}}
-                  onRemove={() => {}}
-                />
-              )}
+        <SessionExerciseList
+          exercises={session.exercises}
+          catalog={exercises}
+          expandedIds={expandedIds}
+          onToggle={toggle}
+          structuralDisabled
+          renderSetRow={(description, context) => (
+            <TrackingSetRow
+              trackingType={context.trackingType}
+              description={description}
+              exerciseName={context.exerciseName}
+              inputDisabled
+              actionsDisabled
             />
-          );
-        })}
+          )}
+        />
       </Stack>
     ),
   });

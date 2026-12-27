@@ -30,9 +30,10 @@ import { ErrorPanel } from '../screen/ErrorPanel';
 import { LoadingState } from '../screen/LoadingState';
 import type { RenderPage } from '../screen/page-model';
 import { CancelWorkoutDialog } from './CancelWorkoutDialog';
-import { SessionExerciseCard } from './SessionExerciseCard';
+import { SessionExerciseList } from './SessionExerciseList';
 import { TrackingSetRow } from './TrackingSetRow';
 import { TrackingTypeControl } from './TrackingTypeControl';
+import { useExpandedExerciseIds } from './useExpandedExerciseIds';
 
 function ActiveEmptyState() {
   return (
@@ -97,9 +98,11 @@ function ActiveWorkoutSession({
   const [localExercises, setLocalExercises] = useState<
     Record<string, ExerciseRecord>
   >({});
-  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
-    () => new Set(session.exercises.map((exercise) => exercise.id)),
-  );
+  const {
+    expandedIds,
+    toggle: toggleExpanded,
+    expand: expandExercise,
+  } = useExpandedExerciseIds(session.exercises.map((exercise) => exercise.id));
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [removeExerciseTarget, setRemoveExerciseTarget] = useState<{
@@ -135,14 +138,6 @@ function ActiveWorkoutSession({
       ...extras.filter((exercise) => !known.has(exercise.id)),
     ];
   }, [exercises, localExercises]);
-
-  const exerciseById = useMemo(
-    () =>
-      new Map(
-        mergedExercises.map((exercise) => [exercise.id, exercise] as const),
-      ),
-    [mergedExercises],
-  );
 
   const selectedExerciseIds = useMemo(
     () => session.exercises.map((entry) => entry.exerciseId),
@@ -198,18 +193,6 @@ function ActiveWorkoutSession({
         return previous;
       }
       return { ...previous, [exercise.id]: exercise };
-    });
-  };
-
-  const handleToggle = (sessionExerciseId: string) => {
-    setExpandedIds((previous) => {
-      const next = new Set(previous);
-      if (next.has(sessionExerciseId)) {
-        next.delete(sessionExerciseId);
-      } else {
-        next.add(sessionExerciseId);
-      }
-      return next;
     });
   };
 
@@ -330,7 +313,7 @@ function ActiveWorkoutSession({
       (entry) => entry.exerciseId === exercise.id,
     );
     if (existingEntry) {
-      setExpandedIds((previous) => new Set(previous).add(existingEntry.id));
+      expandExercise(existingEntry.id);
       return;
     }
     if (structuralPendingRef.current) {
@@ -346,7 +329,7 @@ function ActiveWorkoutSession({
         (entry) => entry.exerciseId === exercise.id,
       );
       if (added) {
-        setExpandedIds((previous) => new Set(previous).add(added.id));
+        expandExercise(added.id);
       }
     } catch (error: unknown) {
       setActionError(
@@ -453,61 +436,53 @@ function ActiveWorkoutSession({
     content: (
       <Stack spacing={2}>
         {actionError ? <Alert severity="error">{actionError}</Alert> : null}
-        {session.exercises.map((exerciseEntry) => {
-          const exercise = exerciseById.get(exerciseEntry.exerciseId);
-          const exerciseName = exercise?.name ?? 'Unknown exercise';
-          const trackingType = exerciseEntry.trackingType;
-          return (
-            <SessionExerciseCard
-              key={exerciseEntry.id}
-              exerciseEntry={exerciseEntry}
+        <SessionExerciseList
+          exercises={session.exercises}
+          catalog={mergedExercises}
+          expandedIds={expandedIds}
+          onToggle={toggleExpanded}
+          structuralDisabled={structuralDisabled}
+          onRemove={handleRequestRemoveExercise}
+          renderTrackingTypeControl={({
+            exercise,
+            exerciseName,
+            trackingType,
+          }) =>
+            exercise ? (
+              <TrackingTypeControl
+                exerciseName={exerciseName}
+                value={trackingType}
+                trigger="icon"
+                disabled={
+                  ending ||
+                  structuralDisabled ||
+                  trackingPendingIds.has(exercise.id)
+                }
+                onChange={(nextTrackingType) =>
+                  handleTrackingTypeChange(exercise.id, nextTrackingType)
+                }
+              />
+            ) : null
+          }
+          renderSetRow={(description, { trackingType, exerciseName }) => (
+            <TrackingSetRow
+              trackingType={trackingType}
+              description={description}
               exerciseName={exerciseName}
-              expanded={expandedIds.has(exerciseEntry.id)}
-              structuralDisabled={structuralDisabled}
-              onToggle={() => handleToggle(exerciseEntry.id)}
-              onRemove={() =>
-                handleRequestRemoveExercise(exerciseEntry.id, exerciseName)
+              inputDisabled={ending}
+              actionsDisabled={structuralDisabled}
+              onWeightCommit={(weight) =>
+                handleSetWeight(description.set.id, weight)
               }
-              trackingTypeControl={
-                exercise ? (
-                  <TrackingTypeControl
-                    exerciseName={exerciseName}
-                    value={trackingType}
-                    trigger="icon"
-                    disabled={
-                      ending ||
-                      structuralDisabled ||
-                      trackingPendingIds.has(exercise.id)
-                    }
-                    onChange={(nextTrackingType) =>
-                      handleTrackingTypeChange(exercise.id, nextTrackingType)
-                    }
-                  />
-                ) : null
+              onRepsCommit={(reps) => handleSetReps(description.set.id, reps)}
+              onDurationCommit={(duration) =>
+                handleSetDuration(description.set.id, duration)
               }
-              renderSetRow={(description) => (
-                <TrackingSetRow
-                  trackingType={trackingType}
-                  description={description}
-                  exerciseName={exerciseName}
-                  inputDisabled={ending}
-                  actionsDisabled={structuralDisabled}
-                  onWeightCommit={(weight) =>
-                    handleSetWeight(description.set.id, weight)
-                  }
-                  onRepsCommit={(reps) =>
-                    handleSetReps(description.set.id, reps)
-                  }
-                  onDurationCommit={(duration) =>
-                    handleSetDuration(description.set.id, duration)
-                  }
-                  onAddDrop={() => handleAddDrop(description.set.id)}
-                  onRemove={() => handleRemoveSet(description.set.id)}
-                />
-              )}
+              onAddDrop={() => handleAddDrop(description.set.id)}
+              onRemove={() => handleRemoveSet(description.set.id)}
             />
-          );
-        })}
+          )}
+        />
         <Box sx={{ pt: 1 }}>
           <ExerciseCombobox
             label="Add exercise to session"
