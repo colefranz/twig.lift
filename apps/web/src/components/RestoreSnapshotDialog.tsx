@@ -101,7 +101,7 @@ export function RestoreSnapshotDialog({
             </Stack>
           </DialogContent>
           <DialogActions>
-            <Button onClick={onCancel} disabled={isApplying}>
+            <Button color="secondary" onClick={onCancel} disabled={isApplying}>
               Cancel
             </Button>
             <Button

@@ -47,7 +47,7 @@ export function CancelWorkoutDialog({
         </DialogContentText>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} disabled={pending}>
+        <Button color="secondary" onClick={onClose} disabled={pending}>
           Keep going
         </Button>
         <Button

@@ -106,8 +106,10 @@ export function SessionExerciseCard({
             <Typography
               component="span"
               variant="body2"
-              color="text.secondary"
-              sx={{ flexShrink: 0 }}
+              sx={{
+                flexShrink: 0,
+                color: loggedSets > 0 ? 'primary.main' : 'text.secondary',
+              }}
             >
               {loggedSetsLabel(loggedSets)}
             </Typography>

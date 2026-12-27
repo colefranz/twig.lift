@@ -217,6 +217,7 @@ export function WorkoutBuilderForm({
       {template ? (
         <Button
           variant="outlined"
+          color="secondary"
           size="small"
           onClick={handleOpenDuplicate}
           disabled={!canSave || actionPending}

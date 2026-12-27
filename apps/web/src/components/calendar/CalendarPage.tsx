@@ -84,6 +84,7 @@ export function CalendarPage({ renderPage }: CalendarPageProps) {
     leading: (
       <IconButton
         aria-label="Previous month"
+        color="secondary"
         onClick={showPreviousMonth}
         sx={{ minWidth: 44, minHeight: 44 }}
       >
@@ -94,6 +95,7 @@ export function CalendarPage({ renderPage }: CalendarPageProps) {
     actions: (
       <IconButton
         aria-label="Next month"
+        color="secondary"
         onClick={showNextMonth}
         sx={{ minWidth: 44, minHeight: 44 }}
       >

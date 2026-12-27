@@ -1,6 +1,5 @@
 import {
   createTheme,
-  alpha,
   darken,
   lighten,
   type PaletteColor,
@@ -18,24 +17,17 @@ const paletteColor = (main: string): PaletteColor => ({
 
 const inputAccent = (main: string) => ({
   '&:hover .MuiOutlinedInput-notchedOutline': {
-    borderColor: alpha(main, 0.5),
+    borderColor: main,
   },
   '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
     borderColor: main,
     borderWidth: 1.5,
-    boxShadow: `0 0 0 4px ${alpha(main, 0.1)}`,
   },
 });
 
-const outlinedButtonVariant = (main: string) => ({
-  borderColor: alpha(main, 0.35),
-  backgroundColor: alpha(main, 0.03),
+const containedButtonHover = (dark: string) => ({
   '&:hover': {
-    borderColor: main,
-    backgroundColor: alpha(main, 0.08),
-  },
-  '&:active': {
-    backgroundColor: alpha(main, 0.12),
+    backgroundColor: dark,
   },
 });
 
@@ -47,16 +39,13 @@ export const theme = createTheme({
       contrastText: themeColors.canvas,
     },
     secondary: {
-      main: themeColors.secondary,
+      ...themeColors.secondary,
       contrastText: themeColors.canvas,
     },
-    success: {
-      main: themeColors.success,
-    },
-    warning: {
-      main: themeColors.warning,
-    },
+    success: paletteColor(themeColors.success),
+    warning: paletteColor(themeColors.warning),
     info: paletteColor(themeColors.info),
+    error: paletteColor(themeColors.error),
     background: {
       default: themeColors.canvas,
       paper: themeColors.surface,
@@ -81,12 +70,15 @@ export const theme = createTheme({
     },
     h5: {
       fontWeight: 700,
+      color: themeColors.ink,
     },
     h6: {
       fontWeight: 600,
+      color: themeColors.ink,
     },
     subtitle1: {
       fontWeight: 600,
+      color: themeColors.ink,
     },
     body1: {
       fontSize: '0.95rem',
@@ -149,20 +141,11 @@ export const theme = createTheme({
       variants: [
         {
           props: { variant: 'contained', color: 'primary' },
-          style: {
-            '&:hover': {
-              backgroundColor: themeColors.primary.dark,
-              transform: 'translateY(-1px)',
-            },
-          },
+          style: containedButtonHover(themeColors.primary.dark),
         },
         {
-          props: { variant: 'outlined', color: 'primary' },
-          style: outlinedButtonVariant(themeColors.primary.main),
-        },
-        {
-          props: { variant: 'outlined', color: 'info' },
-          style: outlinedButtonVariant(themeColors.info),
+          props: { variant: 'contained', color: 'secondary' },
+          style: containedButtonHover(themeColors.secondary.dark),
         },
       ],
     },
@@ -175,10 +158,14 @@ export const theme = createTheme({
           boxShadow: '0 2px 10px rgba(24, 28, 26, 0.03)',
           '& .MuiOutlinedInput-notchedOutline': {
             borderColor: themeColors.border,
-            transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
+            transition: 'border-color 0.2s ease',
           },
           '&.MuiInputBase-colorPrimary': inputAccent(themeColors.primary.main),
+          '&.MuiInputBase-colorSecondary': inputAccent(
+            themeColors.secondary.main,
+          ),
           '&.MuiInputBase-colorInfo': inputAccent(themeColors.info),
+          '&.MuiInputBase-colorError': inputAccent(themeColors.error),
         },
       },
     },
@@ -188,7 +175,10 @@ export const theme = createTheme({
         root: {
           height: 8,
           borderRadius: 999,
-          backgroundColor: alpha(themeColors.ink, 0.07),
+          backgroundColor: themeColors.border,
+          '&.MuiLinearProgress-colorSecondary .MuiLinearProgress-bar': {
+            backgroundColor: themeColors.secondary.main,
+          },
         },
         bar: {
           borderRadius: 999,
@@ -201,17 +191,64 @@ export const theme = createTheme({
         root: {
           borderRadius: 10,
           color: themeColors.inkMuted,
-          transition: 'all 0.15s ease',
+          transition: 'color 0.15s ease',
           '&:hover': {
-            backgroundColor: alpha(themeColors.primary.main, 0.08),
             color: themeColors.primary.main,
           },
         },
         colorPrimary: {
           color: themeColors.primary.main,
           '&:hover': {
-            backgroundColor: alpha(themeColors.primary.main, 0.12),
             color: themeColors.primary.light,
+          },
+        },
+        colorSecondary: {
+          color: themeColors.secondary.main,
+          '&:hover': {
+            color: themeColors.secondary.light,
+          },
+        },
+      },
+    },
+
+    MuiTabs: {
+      styleOverrides: {
+        indicator: {
+          backgroundColor: themeColors.secondary.main,
+        },
+      },
+    },
+
+    MuiTab: {
+      styleOverrides: {
+        root: {
+          color: themeColors.inkMuted,
+          '&:hover': {
+            color: themeColors.ink,
+          },
+          '&.Mui-selected': {
+            color: themeColors.secondary.main,
+          },
+        },
+      },
+    },
+
+    MuiBottomNavigationAction: {
+      styleOverrides: {
+        root: {
+          color: themeColors.inkMuted,
+          '&.Mui-selected': {
+            color: themeColors.secondary.main,
+          },
+        },
+      },
+    },
+
+    MuiMenuItem: {
+      styleOverrides: {
+        root: {
+          '&.Mui-selected': {
+            color: themeColors.secondary.main,
           },
         },
       },

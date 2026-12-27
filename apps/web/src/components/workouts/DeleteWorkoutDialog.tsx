@@ -46,7 +46,9 @@ export function DeleteWorkoutDialog({
         <DialogContentText>{deleteMessage(template)}</DialogContentText>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button color="secondary" onClick={onCancel}>
+          Cancel
+        </Button>
         <Button
           color="error"
           variant="contained"

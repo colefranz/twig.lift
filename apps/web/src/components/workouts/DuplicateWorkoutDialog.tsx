@@ -85,7 +85,12 @@ export function DuplicateWorkoutDialog({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button type="button" onClick={onCancel} disabled={pending}>
+          <Button
+            type="button"
+            color="secondary"
+            onClick={onCancel}
+            disabled={pending}
+          >
             Cancel
           </Button>
           <Button

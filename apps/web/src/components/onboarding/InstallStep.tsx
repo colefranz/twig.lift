@@ -1,6 +1,6 @@
 'use client';
 
-import { alpha, Box, Stack, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import { useIsIos } from '../../lib/pwa/standalone';
 import { InstallGuidance } from './InstallGuidance';
 import { OnboardingActions } from './OnboardingActions';
@@ -31,12 +31,13 @@ export function InstallStep() {
       </Stack>
 
       <Box
-        sx={(theme) => ({
-          border: `1px solid ${alpha(theme.palette.primary.main, 0.5)}`,
+        sx={{
+          border: 1,
+          borderColor: 'divider',
           borderRadius: 2,
-          backgroundColor: alpha(theme.palette.primary.main, 0.08),
+          backgroundColor: 'background.paper',
           p: 2,
-        })}
+        }}
       >
         <InstallGuidance />
       </Box>

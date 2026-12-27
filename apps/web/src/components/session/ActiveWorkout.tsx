@@ -20,7 +20,13 @@ function ActiveEmptyState() {
         Start a workout from Home to begin.
       </Typography>
       <Box>
-        <Button component={Link} href="/home" variant="outlined" size="small">
+        <Button
+          component={Link}
+          href="/home"
+          variant="outlined"
+          color="secondary"
+          size="small"
+        >
           Back to home
         </Button>
       </Box>

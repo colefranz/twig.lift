@@ -48,7 +48,12 @@ export function TransferImportSection({
             paste a code to review and restore. Device settings are not
             included.
           </Typography>
-          <Button variant="outlined" onClick={onCopy} disabled={busy}>
+          <Button
+            variant="outlined"
+            color="secondary"
+            onClick={onCopy}
+            disabled={busy}
+          >
             {isCopying ? 'Copying…' : 'Copy transfer code'}
           </Button>
           <TextField
@@ -69,7 +74,12 @@ export function TransferImportSection({
             >
               Restore code
             </Button>
-            <Button variant="outlined" onClick={onPaste} disabled={busy}>
+            <Button
+              variant="outlined"
+              color="secondary"
+              onClick={onPaste}
+              disabled={busy}
+            >
               Paste from clipboard
             </Button>
           </Stack>

@@ -16,6 +16,7 @@ export function BackLink({ href, label }: BackLinkProps) {
       href={href}
       aria-label={label}
       size="small"
+      color="secondary"
       sx={{ minWidth: 44, minHeight: 44 }}
     >
       <ArrowBackIcon fontSize="small" />

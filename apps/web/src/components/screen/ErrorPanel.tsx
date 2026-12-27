@@ -32,7 +32,12 @@ export function ErrorPanel({
       {onRetry || back ? (
         <Stack direction="row" sx={{ gap: 1 }}>
           {onRetry ? (
-            <Button variant="outlined" size="small" onClick={onRetry}>
+            <Button
+              variant="contained"
+              color="primary"
+              size="small"
+              onClick={onRetry}
+            >
               Try again
             </Button>
           ) : null}
@@ -41,6 +46,7 @@ export function ErrorPanel({
               component={Link}
               href={back.href}
               variant="outlined"
+              color="secondary"
               size="small"
             >
               {back.label}

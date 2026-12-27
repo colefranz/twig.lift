@@ -104,7 +104,7 @@ export function SessionPickerDialog({
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button type="button" onClick={onClose}>
+        <Button type="button" color="secondary" onClick={onClose}>
           Cancel
         </Button>
       </DialogActions>

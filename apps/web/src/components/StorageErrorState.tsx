@@ -25,13 +25,19 @@ export function StorageErrorState({
           </Button>
           <Button
             variant="outlined"
+            color="primary"
             onClick={() => {
               window.location.reload();
             }}
           >
             Reload
           </Button>
-          <Button component={Link} href="/home" variant="outlined">
+          <Button
+            component={Link}
+            href="/home"
+            variant="outlined"
+            color="secondary"
+          >
             Home
           </Button>
         </Stack>
