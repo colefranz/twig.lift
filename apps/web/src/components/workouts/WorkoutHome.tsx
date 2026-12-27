@@ -7,17 +7,12 @@ import {
   Button,
   Card,
   CardContent,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
   Stack,
   Typography,
 } from '@mui/material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import {
   ActiveSessionExistsError,
   GymNotFoundError,
@@ -37,6 +32,8 @@ import { ErrorPanel } from '../screen/ErrorPanel';
 import { LoadingState } from '../screen/LoadingState';
 import type { RenderPage } from '../screen/page-model';
 import { CancelWorkoutDialog } from '../session/CancelWorkoutDialog';
+import { DeleteWorkoutDialog } from './DeleteWorkoutDialog';
+import { StartConflictDialog } from './StartConflictDialog';
 import { WorkoutCard } from './WorkoutCard';
 
 type TemplateState = WorkoutTemplate | null;
@@ -115,20 +112,6 @@ function EmptyState() {
   );
 }
 
-function conflictMessage(session: WorkoutSession | null): string {
-  if (session) {
-    return `${session.name} is already in progress. Starting a new workout replaces the active session.`;
-  }
-  return 'Another workout is already in progress. Starting a new workout replaces the active session.';
-}
-
-function deleteMessage(template: WorkoutTemplate | null): string {
-  if (!template) {
-    return '';
-  }
-  return `Delete ${template.name}? Sessions already logged are not affected.`;
-}
-
 export interface WorkoutHomeProps {
   readonly renderPage: RenderPage;
 }
@@ -141,10 +124,7 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   const startSession = useStartSession();
   const softDeleteTemplate = useSoftDeleteTemplate();
   const sessionQueue = useSessionCommandQueue();
-  const conflictTitleId = useId();
-  const deleteTitleId = useId();
   const [startTarget, setStartTarget] = useState<TemplateState>(null);
-  const [conflictOpen, setConflictOpen] = useState(false);
   const [conflictError, setConflictError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TemplateState>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -159,11 +139,9 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   const openConflict = (template: WorkoutTemplate) => {
     setConflictError(null);
     setStartTarget(template);
-    setConflictOpen(true);
   };
 
   const closeConflict = () => {
-    setConflictOpen(false);
     setConflictError(null);
     setStartTarget(null);
   };
@@ -339,67 +317,27 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
     ),
     overlays: (
       <>
-        <Dialog
-          open={conflictOpen && startTarget !== null}
+        <StartConflictDialog
+          open={startTarget !== null}
+          session={activeSession}
+          error={conflictError}
+          pending={startSession.isPending}
           onClose={closeConflict}
-          aria-labelledby={conflictTitleId}
-          maxWidth="xs"
-          fullWidth
-        >
-          <DialogTitle id={conflictTitleId}>
-            Workout already in progress
-          </DialogTitle>
-          <DialogContent>
-            <Stack spacing={1.5}>
-              <DialogContentText>
-                {conflictMessage(activeSession)}
-              </DialogContentText>
-              {conflictError ? (
-                <Alert severity="error">{conflictError}</Alert>
-              ) : null}
-            </Stack>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={closeConflict}>Cancel</Button>
-            <Button onClick={handleResume}>Resume</Button>
-            <Button
-              variant="contained"
-              onClick={handleDiscardAndStart}
-              disabled={startSession.isPending}
-            >
-              Discard and start
-            </Button>
-          </DialogActions>
-        </Dialog>
+          onResume={handleResume}
+          onDiscard={handleDiscardAndStart}
+        />
         <CancelWorkoutDialog
           open={cancelOpen}
           pending={cancelPending}
           onClose={handleCloseCancel}
           onConfirm={handleConfirmCancel}
         />
-        <Dialog
-          open={deleteTarget !== null}
-          onClose={handleCancelDelete}
-          aria-labelledby={deleteTitleId}
-          maxWidth="xs"
-          fullWidth
-        >
-          <DialogTitle id={deleteTitleId}>Delete workout?</DialogTitle>
-          <DialogContent>
-            <DialogContentText>{deleteMessage(deleteTarget)}</DialogContentText>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={handleCancelDelete}>Cancel</Button>
-            <Button
-              color="error"
-              variant="contained"
-              onClick={handleConfirmDelete}
-              disabled={softDeleteTemplate.isPending}
-            >
-              Delete
-            </Button>
-          </DialogActions>
-        </Dialog>
+        <DeleteWorkoutDialog
+          template={deleteTarget}
+          pending={softDeleteTemplate.isPending}
+          onCancel={handleCancelDelete}
+          onConfirm={handleConfirmDelete}
+        />
       </>
     ),
   });

@@ -7,12 +7,14 @@ import type {
 } from '@branz/contracts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEndSession } from '../../hooks/useEndSession';
+import { useExerciseCatalog } from '../../hooks/useExerciseCatalog';
 import { useFindOrCreateExercise } from '../../hooks/useGymCommands';
 import { useSessionCommandQueue } from '../../hooks/useSessionCommandQueue';
 import {
   useSessionSetCommit,
   type CommitSetField,
 } from '../../hooks/useSessionSetCommit';
+import { useTrackingTypeChange } from '../../hooks/useTrackingTypeChange';
 import { commandErrorMessage } from '../../lib/command-error-message';
 import { useExpandedExerciseIds } from './useExpandedExerciseIds';
 
@@ -69,9 +71,7 @@ export function useActiveWorkoutSession({
 }: UseActiveWorkoutSessionOptions): ActiveWorkoutSessionModel {
   const queue = useSessionCommandQueue();
   const findOrCreateExercise = useFindOrCreateExercise();
-  const [localExercises, setLocalExercises] = useState<
-    Record<string, ExerciseRecord>
-  >({});
+  const { mergedExercises, rememberExercise } = useExerciseCatalog(exercises);
   const {
     expandedIds,
     toggle: toggleExpanded,
@@ -81,9 +81,6 @@ export function useActiveWorkoutSession({
   const [removeExerciseTarget, setRemoveExerciseTarget] =
     useState<RemoveExerciseTarget | null>(null);
   const [structuralPending, setStructuralPending] = useState(false);
-  const [trackingPendingIds, setTrackingPendingIds] = useState<
-    ReadonlySet<string>
-  >(() => new Set());
   const structuralPendingRef = useRef(false);
   const endingRef = useRef(ending);
   const sessionRef = useRef(session);
@@ -108,17 +105,18 @@ export function useActiveWorkoutSession({
     onError: setActionError,
   });
 
-  const mergedExercises = useMemo(() => {
-    const extras = Object.values(localExercises);
-    if (extras.length === 0) {
-      return exercises;
-    }
-    const known = new Set(exercises.map((exercise) => exercise.id));
-    return [
-      ...exercises,
-      ...extras.filter((exercise) => !known.has(exercise.id)),
-    ];
-  }, [exercises, localExercises]);
+  const { trackingPendingIds, changeTrackingType } = useTrackingTypeChange({
+    blocked: ending,
+    apply: (exerciseId, trackingType) =>
+      queue.setTrackingType(exerciseId, trackingType),
+    onStart: () => setActionError(null),
+    onSuccess: rememberExercise,
+    onError: (error: unknown) => {
+      setActionError(
+        commandErrorMessage(error, 'Could not update tracking type.'),
+      );
+    },
+  });
 
   const selectedExerciseIds = useMemo(
     () => session.exercises.map((entry) => entry.exerciseId),
@@ -155,45 +153,6 @@ export function useActiveWorkoutSession({
       return;
     }
     runStructural(action(), fallbackMessage);
-  };
-
-  const rememberExercise = (exercise: ExerciseRecord) => {
-    setLocalExercises((previous) => {
-      if (previous[exercise.id] === exercise) {
-        return previous;
-      }
-      return { ...previous, [exercise.id]: exercise };
-    });
-  };
-
-  const changeTrackingType = (
-    exerciseId: string,
-    trackingType: TrackingType,
-  ) => {
-    if (ending || trackingPendingIds.has(exerciseId)) {
-      return;
-    }
-    setActionError(null);
-    setTrackingPendingIds((previous) => new Set(previous).add(exerciseId));
-    void queue
-      .setTrackingType(exerciseId, trackingType)
-      .then(
-        (updated) => {
-          rememberExercise(updated);
-        },
-        (error: unknown) => {
-          setActionError(
-            commandErrorMessage(error, 'Could not update tracking type.'),
-          );
-        },
-      )
-      .finally(() => {
-        setTrackingPendingIds((previous) => {
-          const next = new Set(previous);
-          next.delete(exerciseId);
-          return next;
-        });
-      });
   };
 
   const addDrop = (parentSetId: string) => {
