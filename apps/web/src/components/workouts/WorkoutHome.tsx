@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   CardContent,
-  Container,
   Dialog,
   DialogActions,
   DialogContent,
@@ -34,47 +33,13 @@ import {
 import { useSessionCommandQueue } from '../../hooks/useSessionCommandQueue';
 import { formatRelativeTime } from '../../lib/relative-time';
 import { useStorageState } from '../../lib/storage/storage-context';
-import { ScreenToolbar } from '../ScreenToolbar';
+import { ErrorPanel } from '../screen/ErrorPanel';
+import { LoadingState } from '../screen/LoadingState';
+import type { RenderPage } from '../screen/page-model';
 import { CancelWorkoutDialog } from '../session/CancelWorkoutDialog';
 import { WorkoutCard } from './WorkoutCard';
 
 type TemplateState = WorkoutTemplate | null;
-
-function LoadingState() {
-  return (
-    <Box
-      role="status"
-      aria-busy
-      aria-label="Loading workouts"
-      sx={{ display: 'flex', justifyContent: 'center', py: 6 }}
-    >
-      <Typography color="text.secondary">Loading…</Typography>
-    </Box>
-  );
-}
-
-interface RecoverableErrorProps {
-  readonly message: string;
-  readonly onRetry?: () => void;
-}
-
-function RecoverableError({ message, onRetry }: RecoverableErrorProps) {
-  return (
-    <Stack spacing={2}>
-      <Alert severity="error">{message}</Alert>
-      <Stack direction="row" sx={{ gap: 1 }}>
-        {onRetry ? (
-          <Button variant="outlined" size="small" onClick={onRetry}>
-            Try again
-          </Button>
-        ) : null}
-        <Button component={Link} href="/home" variant="outlined" size="small">
-          Back to home
-        </Button>
-      </Stack>
-    </Stack>
-  );
-}
 
 interface ResumeBannerProps {
   readonly session: WorkoutSession;
@@ -164,7 +129,11 @@ function deleteMessage(template: WorkoutTemplate | null): string {
   return `Delete ${template.name}? Sessions already logged are not affected.`;
 }
 
-export function WorkoutHome() {
+export interface WorkoutHomeProps {
+  readonly renderPage: RenderPage;
+}
+
+export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   const router = useRouter();
   const storageState = useStorageState();
   const activeQuery = useActiveSession();
@@ -308,41 +277,32 @@ export function WorkoutHome() {
     });
   };
 
-  return (
-    <>
-      <ScreenToolbar
-        title="Workouts"
-        actions={
-          <Button
-            component={Link}
-            href="/create"
-            variant="contained"
-            size="small"
-          >
-            + New
-          </Button>
-        }
-      />
-      <Container maxWidth="sm" sx={{ py: 3 }}>
-        {storageState.status === 'loading' ? <LoadingState /> : null}
+  return renderPage({
+    content: (
+      <>
+        {storageState.status === 'loading' ? (
+          <LoadingState label="Loading workouts" />
+        ) : null}
         {storageState.status === 'error' ? (
-          <RecoverableError
+          <ErrorPanel
             message={storageState.message}
             onRetry={() => {
               window.location.reload();
             }}
+            back={{ href: '/home', label: 'Back to home' }}
           />
         ) : null}
         {storageState.status === 'ready' ? (
           <Stack spacing={3}>
-            {isQueryPending ? <LoadingState /> : null}
+            {isQueryPending ? <LoadingState label="Loading workouts" /> : null}
             {isQueryError ? (
-              <RecoverableError
+              <ErrorPanel
                 message="Workouts could not be loaded."
                 onRetry={() => {
                   void activeQuery.refetch();
                   void templatesQuery.refetch();
                 }}
+                back={{ href: '/home', label: 'Back to home' }}
               />
             ) : null}
             {!isQueryPending && !isQueryError ? (
@@ -375,68 +335,72 @@ export function WorkoutHome() {
             ) : null}
           </Stack>
         ) : null}
-      </Container>
-      <Dialog
-        open={conflictOpen && startTarget !== null}
-        onClose={closeConflict}
-        aria-labelledby={conflictTitleId}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle id={conflictTitleId}>
-          Workout already in progress
-        </DialogTitle>
-        <DialogContent>
-          <Stack spacing={1.5}>
-            <DialogContentText>
-              {conflictMessage(activeSession)}
-            </DialogContentText>
-            {conflictError ? (
-              <Alert severity="error">{conflictError}</Alert>
-            ) : null}
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={closeConflict}>Cancel</Button>
-          <Button onClick={handleResume}>Resume</Button>
-          <Button
-            variant="contained"
-            onClick={handleDiscardAndStart}
-            disabled={startSession.isPending}
-          >
-            Discard and start
-          </Button>
-        </DialogActions>
-      </Dialog>
-      <CancelWorkoutDialog
-        open={cancelOpen}
-        pending={cancelPending}
-        onClose={handleCloseCancel}
-        onConfirm={handleConfirmCancel}
-      />
-      <Dialog
-        open={deleteTarget !== null}
-        onClose={handleCancelDelete}
-        aria-labelledby={deleteTitleId}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle id={deleteTitleId}>Delete workout?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>{deleteMessage(deleteTarget)}</DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={handleCancelDelete}>Cancel</Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={handleConfirmDelete}
-            disabled={softDeleteTemplate.isPending}
-          >
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </>
-  );
+      </>
+    ),
+    overlays: (
+      <>
+        <Dialog
+          open={conflictOpen && startTarget !== null}
+          onClose={closeConflict}
+          aria-labelledby={conflictTitleId}
+          maxWidth="xs"
+          fullWidth
+        >
+          <DialogTitle id={conflictTitleId}>
+            Workout already in progress
+          </DialogTitle>
+          <DialogContent>
+            <Stack spacing={1.5}>
+              <DialogContentText>
+                {conflictMessage(activeSession)}
+              </DialogContentText>
+              {conflictError ? (
+                <Alert severity="error">{conflictError}</Alert>
+              ) : null}
+            </Stack>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={closeConflict}>Cancel</Button>
+            <Button onClick={handleResume}>Resume</Button>
+            <Button
+              variant="contained"
+              onClick={handleDiscardAndStart}
+              disabled={startSession.isPending}
+            >
+              Discard and start
+            </Button>
+          </DialogActions>
+        </Dialog>
+        <CancelWorkoutDialog
+          open={cancelOpen}
+          pending={cancelPending}
+          onClose={handleCloseCancel}
+          onConfirm={handleConfirmCancel}
+        />
+        <Dialog
+          open={deleteTarget !== null}
+          onClose={handleCancelDelete}
+          aria-labelledby={deleteTitleId}
+          maxWidth="xs"
+          fullWidth
+        >
+          <DialogTitle id={deleteTitleId}>Delete workout?</DialogTitle>
+          <DialogContent>
+            <DialogContentText>{deleteMessage(deleteTarget)}</DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={handleCancelDelete}>Cancel</Button>
+            <Button
+              color="error"
+              variant="contained"
+              onClick={handleConfirmDelete}
+              disabled={softDeleteTemplate.isPending}
+            >
+              Delete
+            </Button>
+          </DialogActions>
+        </Dialog>
+      </>
+    ),
+  });
 }

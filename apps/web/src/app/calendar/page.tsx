@@ -1,6 +1,7 @@
 'use client';
 
 import { AppLoadingOverlay } from '../../components/AppLoadingOverlay';
+import { PageShell } from '../../components/screen/PageShell';
 import { StorageErrorState } from '../../components/StorageErrorState';
 import { CalendarPage } from '../../components/calendar/CalendarPage';
 import { useRequireUser } from '../../hooks/useRequireUser';
@@ -23,5 +24,18 @@ export default function CalendarRoutePage() {
     return <AppLoadingOverlay />;
   }
 
-  return <CalendarPage />;
+  return (
+    <CalendarPage
+      renderPage={(page) => (
+        <PageShell
+          leading={page.leading}
+          title={page.title}
+          actions={page.actions}
+          overlays={page.overlays}
+        >
+          {page.content}
+        </PageShell>
+      )}
+    />
+  );
 }

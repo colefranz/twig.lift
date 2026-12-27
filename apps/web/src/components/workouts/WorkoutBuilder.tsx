@@ -11,16 +11,14 @@ import {
   Box,
   Button,
   Chip,
-  Container,
   IconButton,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   initialEditTemplateState,
   resolveEditTemplateState,
@@ -48,9 +46,11 @@ import {
 } from '../../hooks/useGymCommands';
 import { useExercises, useWorkoutTemplate } from '../../hooks/useGymQueries';
 import { useStorageState } from '../../lib/storage/storage-context';
-import { ArrowBackIcon, CloseIcon } from '../AppIcons';
+import { CloseIcon } from '../AppIcons';
 import { ExerciseCombobox } from '../exercises/ExerciseCombobox';
-import { ScreenToolbar } from '../ScreenToolbar';
+import { ErrorPanel } from '../screen/ErrorPanel';
+import { LoadingState } from '../screen/LoadingState';
+import type { RenderPage } from '../screen/page-model';
 import { TrackingTypeControl } from '../session/TrackingTypeControl';
 import { DuplicateWorkoutDialog } from './DuplicateWorkoutDialog';
 
@@ -75,156 +75,106 @@ const countPulse = keyframes`
   100% { transform: scale(1); }
 `;
 
-function BackLink() {
-  return (
-    <IconButton
-      component={Link}
-      href="/home"
-      aria-label="Back to workouts"
-      size="small"
-      sx={{ minWidth: 44, minHeight: 44 }}
-    >
-      <ArrowBackIcon fontSize="small" />
-    </IconButton>
-  );
-}
-
-function BuilderStateScreen({ children }: { readonly children: ReactNode }) {
-  return (
-    <>
-      <ScreenToolbar leading={<BackLink />} />
-      <Container maxWidth="sm" sx={{ py: 3 }}>
-        {children}
-      </Container>
-    </>
-  );
-}
-
-function BuilderLoadingState() {
-  return (
-    <Box
-      role="status"
-      aria-busy
-      aria-label="Loading workout builder"
-      sx={{ display: 'flex', justifyContent: 'center', py: 6 }}
-    >
-      <Typography color="text.secondary">Loading…</Typography>
-    </Box>
-  );
-}
-
-interface BuilderErrorStateProps {
-  readonly message: string;
-  readonly onRetry?: () => void;
-}
-
-function BuilderErrorState({ message, onRetry }: BuilderErrorStateProps) {
-  return (
-    <Stack spacing={2}>
-      <Alert severity="error">{message}</Alert>
-      <Stack direction="row" sx={{ gap: 1 }}>
-        {onRetry ? (
-          <Button variant="outlined" size="small" onClick={onRetry}>
-            Try again
-          </Button>
-        ) : null}
-        <Button component={Link} href="/home" variant="outlined" size="small">
-          Back to home
-        </Button>
-      </Stack>
-    </Stack>
-  );
-}
-
-function BuilderNotFoundState() {
-  return (
-    <Stack spacing={2}>
-      <Alert severity="warning">Workout not found.</Alert>
-      <Typography color="text.secondary">
-        This workout may have been deleted, or the link is invalid.
-      </Typography>
-      <Box>
-        <Button component={Link} href="/home" variant="outlined" size="small">
-          Back to home
-        </Button>
-      </Box>
-    </Stack>
-  );
-}
-
 export interface WorkoutBuilderProps {
   readonly templateId?: string | null;
+  readonly renderPage: RenderPage;
 }
 
-export function WorkoutBuilder({ templateId }: WorkoutBuilderProps) {
+export function WorkoutBuilder({
+  templateId,
+  renderPage,
+}: WorkoutBuilderProps) {
   const storageState = useStorageState();
   const isEdit = templateId !== undefined;
   const editId = typeof templateId === 'string' ? templateId.trim() : '';
 
   if (storageState.status === 'loading') {
-    return (
-      <BuilderStateScreen>
-        <BuilderLoadingState />
-      </BuilderStateScreen>
-    );
+    return renderPage({
+      content: <LoadingState label="Loading workout builder" />,
+    });
   }
 
   if (storageState.status === 'error') {
-    return (
-      <BuilderStateScreen>
-        <BuilderErrorState
+    return renderPage({
+      content: (
+        <ErrorPanel
           message={storageState.message}
           onRetry={() => window.location.reload()}
+          back={{ href: '/home', label: 'Back to home' }}
         />
-      </BuilderStateScreen>
-    );
+      ),
+    });
   }
 
   if (isEdit && editId.length === 0) {
-    return (
-      <BuilderStateScreen>
-        <BuilderNotFoundState />
-      </BuilderStateScreen>
-    );
+    return renderPage({
+      content: (
+        <ErrorPanel
+          severity="warning"
+          message="Workout not found."
+          description="This workout may have been deleted, or the link is invalid."
+          back={{ href: '/home', label: 'Back to home' }}
+        />
+      ),
+    });
   }
 
   if (isEdit) {
-    return <EditWorkoutBuilder key={editId} templateId={editId} />;
-  }
-
-  return <CreateWorkoutBuilder />;
-}
-
-function CreateWorkoutBuilder() {
-  const exercisesQuery = useExercises();
-
-  if (exercisesQuery.isPending) {
     return (
-      <BuilderStateScreen>
-        <BuilderLoadingState />
-      </BuilderStateScreen>
+      <EditWorkoutBuilder
+        key={editId}
+        templateId={editId}
+        renderPage={renderPage}
+      />
     );
   }
 
+  return <CreateWorkoutBuilder renderPage={renderPage} />;
+}
+
+function CreateWorkoutBuilder({
+  renderPage,
+}: {
+  readonly renderPage: RenderPage;
+}) {
+  const exercisesQuery = useExercises();
+
+  if (exercisesQuery.isPending) {
+    return renderPage({
+      content: <LoadingState label="Loading workout builder" />,
+    });
+  }
+
   if (exercisesQuery.isError && exercisesQuery.data === undefined) {
-    return (
-      <BuilderStateScreen>
-        <BuilderErrorState
+    return renderPage({
+      content: (
+        <ErrorPanel
           message="Exercises could not be loaded."
           onRetry={() => {
             void exercisesQuery.refetch();
           }}
+          back={{ href: '/home', label: 'Back to home' }}
         />
-      </BuilderStateScreen>
-    );
+      ),
+    });
   }
 
   return (
-    <WorkoutBuilderForm template={null} exercises={exercisesQuery.data ?? []} />
+    <WorkoutBuilderForm
+      template={null}
+      exercises={exercisesQuery.data ?? []}
+      renderPage={renderPage}
+    />
   );
 }
 
-function EditWorkoutBuilder({ templateId }: { readonly templateId: string }) {
+function EditWorkoutBuilder({
+  templateId,
+  renderPage,
+}: {
+  readonly templateId: string;
+  readonly renderPage: RenderPage;
+}) {
   const templateQuery = useWorkoutTemplate(templateId);
   const exercisesQuery = useExercises();
   const [editTemplateState, setEditTemplateState] = useState<EditTemplateState>(
@@ -243,53 +193,56 @@ function EditWorkoutBuilder({ templateId }: { readonly templateId: string }) {
   }
 
   if (resolvedTemplateState.status === 'loading') {
-    return (
-      <BuilderStateScreen>
-        <BuilderLoadingState />
-      </BuilderStateScreen>
-    );
+    return renderPage({
+      content: <LoadingState label="Loading workout builder" />,
+    });
   }
 
   if (resolvedTemplateState.status === 'error') {
-    return (
-      <BuilderStateScreen>
-        <BuilderErrorState
+    return renderPage({
+      content: (
+        <ErrorPanel
           message="Workout could not be loaded."
           onRetry={() => {
             void templateQuery.refetch();
           }}
+          back={{ href: '/home', label: 'Back to home' }}
         />
-      </BuilderStateScreen>
-    );
+      ),
+    });
   }
 
   if (resolvedTemplateState.status === 'not-found') {
-    return (
-      <BuilderStateScreen>
-        <BuilderNotFoundState />
-      </BuilderStateScreen>
-    );
+    return renderPage({
+      content: (
+        <ErrorPanel
+          severity="warning"
+          message="Workout not found."
+          description="This workout may have been deleted, or the link is invalid."
+          back={{ href: '/home', label: 'Back to home' }}
+        />
+      ),
+    });
   }
 
   if (exercisesQuery.isPending) {
-    return (
-      <BuilderStateScreen>
-        <BuilderLoadingState />
-      </BuilderStateScreen>
-    );
+    return renderPage({
+      content: <LoadingState label="Loading workout builder" />,
+    });
   }
 
   if (exercisesQuery.isError && exercisesQuery.data === undefined) {
-    return (
-      <BuilderStateScreen>
-        <BuilderErrorState
+    return renderPage({
+      content: (
+        <ErrorPanel
           message="Exercises could not be loaded."
           onRetry={() => {
             void exercisesQuery.refetch();
           }}
+          back={{ href: '/home', label: 'Back to home' }}
         />
-      </BuilderStateScreen>
-    );
+      ),
+    });
   }
 
   const { template } = resolvedTemplateState;
@@ -299,6 +252,7 @@ function EditWorkoutBuilder({ templateId }: { readonly templateId: string }) {
       key={template.id}
       template={template}
       exercises={exercisesQuery.data ?? []}
+      renderPage={renderPage}
     />
   );
 }
@@ -306,6 +260,7 @@ function EditWorkoutBuilder({ templateId }: { readonly templateId: string }) {
 interface WorkoutBuilderFormProps {
   readonly template: WorkoutTemplate | null;
   readonly exercises: readonly ExerciseRecord[];
+  readonly renderPage: RenderPage;
 }
 
 interface BuilderAnnouncement {
@@ -313,7 +268,11 @@ interface BuilderAnnouncement {
   readonly message: string;
 }
 
-function WorkoutBuilderForm({ template, exercises }: WorkoutBuilderFormProps) {
+function WorkoutBuilderForm({
+  template,
+  exercises,
+  renderPage,
+}: WorkoutBuilderFormProps) {
   const router = useRouter();
   const createTemplate = useCreateTemplate();
   const updateTemplate = useUpdateTemplate();
@@ -544,158 +503,158 @@ function WorkoutBuilderForm({ template, exercises }: WorkoutBuilderFormProps) {
     </Button>
   );
 
-  return (
-    <>
-      <ScreenToolbar leading={<BackLink />} actions={toolbarActions} />
-      <Container maxWidth="sm" sx={{ py: 3 }}>
-        <Stack component="form" spacing={3} onSubmit={handleSubmit} noValidate>
-          <TextField
-            fullWidth
-            required
-            label="Workout Name"
-            value={draft.name}
-            onChange={(event) => handleNameChange(event.target.value)}
-            error={nameError}
-            helperText={nameHelperText}
-            slotProps={{ htmlInput: { maxLength: RECORD_NAME_MAX_LENGTH } }}
-          />
-          <Stack spacing={1.5}>
-            <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
-              <Typography component="h2" variant="subtitle1">
-                Exercises
-              </Typography>
-              <Box
-                key={pulseKey}
-                sx={{
-                  display: 'inline-flex',
-                  animation:
-                    pulseKey > 0 ? `${countPulse} 360ms ease-out` : 'none',
-                  '@media (prefers-reduced-motion: reduce)': {
-                    animation: 'none',
-                  },
-                }}
-              >
-                <Chip
-                  label={draft.exerciseIds.length}
-                  size="small"
-                  color="primary"
-                  variant="outlined"
-                />
-              </Box>
-            </Stack>
-            {draft.exerciseIds.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                Add at least one exercise to save this workout.
-              </Typography>
-            ) : (
-              <Box
-                component="ol"
-                sx={{
-                  listStyle: 'none',
-                  m: 0,
-                  p: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 1,
-                }}
-              >
-                {draft.exerciseIds.map((exerciseId, index) => {
-                  const exercise = exerciseById.get(exerciseId);
-                  const label = exercise?.name ?? 'Unknown exercise';
-                  const highlighted = highlightedId === exerciseId;
-                  return (
-                    <Box component="li" key={exerciseId}>
-                      <Stack
-                        direction="row"
-                        sx={{
-                          alignItems: 'center',
-                          gap: 1.5,
-                          px: 1.5,
-                          py: 1,
-                          borderRadius: '16px',
-                          border: 1,
-                          borderColor: 'divider',
-                          backgroundColor: 'background.paper',
-                          animation: highlighted
-                            ? `${rowIn} 600ms ease-out`
-                            : 'none',
-                          '@media (prefers-reduced-motion: reduce)': {
-                            animation: 'none',
-                          },
-                        }}
-                      >
-                        <Stack sx={{ flexGrow: 1, minWidth: 0 }}>
-                          <Typography variant="body1">
-                            {index + 1}. {label}
-                          </Typography>
-                          {exercise ? (
-                            <Stack
-                              direction="row"
-                              sx={{ alignItems: 'center', gap: 0.5 }}
-                            >
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                              >
-                                Tracking
-                              </Typography>
-                              <TrackingTypeControl
-                                exerciseName={label}
-                                value={exercise.trackingType}
-                                disabled={trackingPendingIds.has(exercise.id)}
-                                onChange={(nextTrackingType) =>
-                                  handleTrackingTypeChange(
-                                    exercise.id,
-                                    nextTrackingType,
-                                  )
-                                }
-                              />
-                            </Stack>
-                          ) : null}
-                        </Stack>
-                        <IconButton
-                          size="small"
-                          aria-label={`Remove ${label}`}
-                          onClick={() => handleRemoveExercise(exerciseId)}
-                          sx={{ minWidth: 44, minHeight: 44 }}
-                        >
-                          <CloseIcon fontSize="small" />
-                        </IconButton>
-                      </Stack>
-                    </Box>
-                  );
-                })}
-              </Box>
-            )}
-            <Box>
-              <ExerciseCombobox
-                label="Add Exercise"
-                exercises={mergedExercises}
-                selectedExerciseIds={draft.exerciseIds}
-                onSelectExercise={handleSelectExercise}
-                onCreateExercise={handleCreateExercise}
+  return renderPage({
+    actions: toolbarActions,
+    content: (
+      <Stack component="form" spacing={3} onSubmit={handleSubmit} noValidate>
+        <TextField
+          fullWidth
+          required
+          label="Workout Name"
+          value={draft.name}
+          onChange={(event) => handleNameChange(event.target.value)}
+          error={nameError}
+          helperText={nameHelperText}
+          slotProps={{ htmlInput: { maxLength: RECORD_NAME_MAX_LENGTH } }}
+        />
+        <Stack spacing={1.5}>
+          <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
+            <Typography component="h2" variant="subtitle1">
+              Exercises
+            </Typography>
+            <Box
+              key={pulseKey}
+              sx={{
+                display: 'inline-flex',
+                animation:
+                  pulseKey > 0 ? `${countPulse} 360ms ease-out` : 'none',
+                '@media (prefers-reduced-motion: reduce)': {
+                  animation: 'none',
+                },
+              }}
+            >
+              <Chip
+                label={draft.exerciseIds.length}
+                size="small"
+                color="primary"
+                variant="outlined"
               />
-              <Box
-                role="status"
-                aria-live="polite"
-                aria-atomic="true"
-                sx={{
-                  minHeight: 20,
-                  mt: 0.5,
-                  typography: 'body2',
-                  color: 'text.secondary',
-                }}
-              >
-                {announcement ? (
-                  <span key={announcement.id}>{announcement.message}</span>
-                ) : null}
-              </Box>
             </Box>
           </Stack>
-          {saveError ? <Alert severity="error">{saveError}</Alert> : null}
+          {draft.exerciseIds.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              Add at least one exercise to save this workout.
+            </Typography>
+          ) : (
+            <Box
+              component="ol"
+              sx={{
+                listStyle: 'none',
+                m: 0,
+                p: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 1,
+              }}
+            >
+              {draft.exerciseIds.map((exerciseId, index) => {
+                const exercise = exerciseById.get(exerciseId);
+                const label = exercise?.name ?? 'Unknown exercise';
+                const highlighted = highlightedId === exerciseId;
+                return (
+                  <Box component="li" key={exerciseId}>
+                    <Stack
+                      direction="row"
+                      sx={{
+                        alignItems: 'center',
+                        gap: 1.5,
+                        px: 1.5,
+                        py: 1,
+                        borderRadius: '16px',
+                        border: 1,
+                        borderColor: 'divider',
+                        backgroundColor: 'background.paper',
+                        animation: highlighted
+                          ? `${rowIn} 600ms ease-out`
+                          : 'none',
+                        '@media (prefers-reduced-motion: reduce)': {
+                          animation: 'none',
+                        },
+                      }}
+                    >
+                      <Stack sx={{ flexGrow: 1, minWidth: 0 }}>
+                        <Typography variant="body1">
+                          {index + 1}. {label}
+                        </Typography>
+                        {exercise ? (
+                          <Stack
+                            direction="row"
+                            sx={{ alignItems: 'center', gap: 0.5 }}
+                          >
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                            >
+                              Tracking
+                            </Typography>
+                            <TrackingTypeControl
+                              exerciseName={label}
+                              value={exercise.trackingType}
+                              disabled={trackingPendingIds.has(exercise.id)}
+                              onChange={(nextTrackingType) =>
+                                handleTrackingTypeChange(
+                                  exercise.id,
+                                  nextTrackingType,
+                                )
+                              }
+                            />
+                          </Stack>
+                        ) : null}
+                      </Stack>
+                      <IconButton
+                        size="small"
+                        aria-label={`Remove ${label}`}
+                        onClick={() => handleRemoveExercise(exerciseId)}
+                        sx={{ minWidth: 44, minHeight: 44 }}
+                      >
+                        <CloseIcon fontSize="small" />
+                      </IconButton>
+                    </Stack>
+                  </Box>
+                );
+              })}
+            </Box>
+          )}
+          <Box>
+            <ExerciseCombobox
+              label="Add Exercise"
+              exercises={mergedExercises}
+              selectedExerciseIds={draft.exerciseIds}
+              onSelectExercise={handleSelectExercise}
+              onCreateExercise={handleCreateExercise}
+            />
+            <Box
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              sx={{
+                minHeight: 20,
+                mt: 0.5,
+                typography: 'body2',
+                color: 'text.secondary',
+              }}
+            >
+              {announcement ? (
+                <span key={announcement.id}>{announcement.message}</span>
+              ) : null}
+            </Box>
+          </Box>
         </Stack>
-      </Container>
-      {duplicateOpen && template ? (
+        {saveError ? <Alert severity="error">{saveError}</Alert> : null}
+      </Stack>
+    ),
+    overlays:
+      duplicateOpen && template ? (
         <DuplicateWorkoutDialog
           initialName={duplicateTemplateName(draft.name)}
           pending={actionPending}
@@ -703,7 +662,6 @@ function WorkoutBuilderForm({ template, exercises }: WorkoutBuilderFormProps) {
           onCancel={handleCancelDuplicate}
           onDuplicate={handleConfirmDuplicate}
         />
-      ) : null}
-    </>
-  );
+      ) : null,
+  });
 }

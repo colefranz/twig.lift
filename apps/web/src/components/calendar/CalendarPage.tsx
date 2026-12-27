@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  Container,
-  IconButton,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Card, IconButton, Stack, Typography } from '@mui/material';
 import { useMemo, useState } from 'react';
 import {
   buildMonthGrid,
@@ -22,22 +13,11 @@ import {
 import { useCompletedSessions } from '../../hooks/useGymQueries';
 import { useStorageState } from '../../lib/storage/storage-context';
 import { ChevronLeftIcon, ChevronRightIcon } from '../AppIcons';
-import { ScreenToolbar } from '../ScreenToolbar';
+import { ErrorPanel } from '../screen/ErrorPanel';
+import { LoadingState } from '../screen/LoadingState';
+import type { RenderPage } from '../screen/page-model';
 import { CalendarMonthGrid } from './CalendarMonthGrid';
 import { SessionPickerDialog } from './SessionPickerDialog';
-
-function LoadingState() {
-  return (
-    <Box
-      role="status"
-      aria-busy
-      aria-label="Loading completed workouts"
-      sx={{ display: 'flex', justifyContent: 'center', py: 6 }}
-    >
-      <Typography color="text.secondary">Loading…</Typography>
-    </Box>
-  );
-}
 
 function EmptyState() {
   return (
@@ -54,7 +34,11 @@ function EmptyState() {
   );
 }
 
-export function CalendarPage() {
+export interface CalendarPageProps {
+  readonly renderPage: RenderPage;
+}
+
+export function CalendarPage({ renderPage }: CalendarPageProps) {
   const storageState = useStorageState();
   const sessionsQuery = useCompletedSessions();
   const [today] = useState(() => new Date());
@@ -96,62 +80,42 @@ export function CalendarPage() {
     setPickerDayKey(null);
   };
 
-  return (
-    <>
-      <ScreenToolbar
-        leading={
-          <IconButton
-            aria-label="Previous month"
-            onClick={showPreviousMonth}
-            sx={{ minWidth: 44, minHeight: 44 }}
-          >
-            <ChevronLeftIcon fontSize="small" />
-          </IconButton>
-        }
-        title={formatMonthLabel(cursor.year, cursor.monthIndex)}
-        actions={
-          <IconButton
-            aria-label="Next month"
-            onClick={showNextMonth}
-            sx={{ minWidth: 44, minHeight: 44 }}
-          >
-            <ChevronRightIcon fontSize="small" />
-          </IconButton>
-        }
-      />
-      <Container maxWidth="sm" sx={{ py: 3 }}>
+  return renderPage({
+    leading: (
+      <IconButton
+        aria-label="Previous month"
+        onClick={showPreviousMonth}
+        sx={{ minWidth: 44, minHeight: 44 }}
+      >
+        <ChevronLeftIcon fontSize="small" />
+      </IconButton>
+    ),
+    title: formatMonthLabel(cursor.year, cursor.monthIndex),
+    actions: (
+      <IconButton
+        aria-label="Next month"
+        onClick={showNextMonth}
+        sx={{ minWidth: 44, minHeight: 44 }}
+      >
+        <ChevronRightIcon fontSize="small" />
+      </IconButton>
+    ),
+    content: (
+      <>
         {storageState.status === 'error' ? (
-          <Stack spacing={2}>
-            <Alert severity="error">{storageState.message}</Alert>
-            <Box>
-              <Button
-                variant="outlined"
-                size="small"
-                onClick={storageState.retry}
-              >
-                Try again
-              </Button>
-            </Box>
-          </Stack>
+          <ErrorPanel
+            message={storageState.message}
+            onRetry={storageState.retry}
+          />
         ) : null}
-        {loading ? <LoadingState /> : null}
+        {loading ? <LoadingState label="Loading completed workouts" /> : null}
         {storageState.status === 'ready' && sessionsQuery.isError ? (
-          <Stack spacing={2}>
-            <Alert severity="error">
-              Completed workouts could not be loaded.
-            </Alert>
-            <Box>
-              <Button
-                variant="outlined"
-                size="small"
-                onClick={() => {
-                  void sessionsQuery.refetch();
-                }}
-              >
-                Try again
-              </Button>
-            </Box>
-          </Stack>
+          <ErrorPanel
+            message="Completed workouts could not be loaded."
+            onRetry={() => {
+              void sessionsQuery.refetch();
+            }}
+          />
         ) : null}
         {storageState.status === 'ready' &&
         !loading &&
@@ -168,14 +132,15 @@ export function CalendarPage() {
             {!sessionsQuery.data?.length ? <EmptyState /> : null}
           </Stack>
         ) : null}
-      </Container>
-      {pickerOpen && pickerDayKey !== null ? (
+      </>
+    ),
+    overlays:
+      pickerOpen && pickerDayKey !== null ? (
         <SessionPickerDialog
           dayKey={pickerDayKey}
           sessions={sessionsByDay.get(pickerDayKey) ?? []}
           onClose={closePicker}
         />
-      ) : null}
-    </>
-  );
+      ) : null,
+  });
 }

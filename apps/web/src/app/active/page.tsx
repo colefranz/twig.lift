@@ -1,6 +1,8 @@
 'use client';
 
 import { AppLoadingOverlay } from '../../components/AppLoadingOverlay';
+import { BackLink } from '../../components/screen/BackLink';
+import { PageShell } from '../../components/screen/PageShell';
 import { StorageErrorState } from '../../components/StorageErrorState';
 import { ActiveWorkout } from '../../components/session/ActiveWorkout';
 import { useRequireUser } from '../../hooks/useRequireUser';
@@ -23,5 +25,18 @@ export default function ActivePage() {
     return <AppLoadingOverlay />;
   }
 
-  return <ActiveWorkout />;
+  return (
+    <ActiveWorkout
+      renderPage={(page) => (
+        <PageShell
+          leading={<BackLink href="/home" label="Back to workouts" />}
+          title={page.title}
+          actions={page.actions}
+          overlays={page.overlays}
+        >
+          {page.content}
+        </PageShell>
+      )}
+    />
+  );
 }

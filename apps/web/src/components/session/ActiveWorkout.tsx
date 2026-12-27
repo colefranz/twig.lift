@@ -9,99 +9,30 @@ import {
   Alert,
   Box,
   Button,
-  Container,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
-  IconButton,
   Stack,
   Typography,
 } from '@mui/material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { GymNotFoundError, GymValidationError } from '../../core/gym/errors';
 import { useFindOrCreateExercise } from '../../hooks/useGymCommands';
 import { useActiveSession, useExercises } from '../../hooks/useGymQueries';
 import { useSessionCommandQueue } from '../../hooks/useSessionCommandQueue';
 import { useStorageState } from '../../lib/storage/storage-context';
-import { ArrowBackIcon } from '../AppIcons';
 import { ExerciseCombobox } from '../exercises/ExerciseCombobox';
-import { ScreenToolbar } from '../ScreenToolbar';
+import { ErrorPanel } from '../screen/ErrorPanel';
+import { LoadingState } from '../screen/LoadingState';
+import type { RenderPage } from '../screen/page-model';
 import { CancelWorkoutDialog } from './CancelWorkoutDialog';
 import { SessionExerciseCard } from './SessionExerciseCard';
 import { TrackingSetRow } from './TrackingSetRow';
 import { TrackingTypeControl } from './TrackingTypeControl';
-
-function BackLink() {
-  return (
-    <IconButton
-      component={Link}
-      href="/home"
-      aria-label="Back to workouts"
-      size="small"
-      sx={{ minWidth: 44, minHeight: 44 }}
-    >
-      <ArrowBackIcon fontSize="small" />
-    </IconButton>
-  );
-}
-
-function ActiveStateScreen({ children }: { readonly children: ReactNode }) {
-  return (
-    <>
-      <ScreenToolbar leading={<BackLink />} title="Active workout" />
-      <Container maxWidth="sm" sx={{ py: 3 }}>
-        {children}
-      </Container>
-    </>
-  );
-}
-
-function ActiveLoadingState() {
-  return (
-    <Box
-      role="status"
-      aria-busy
-      aria-label="Loading active workout"
-      sx={{ display: 'flex', justifyContent: 'center', py: 6 }}
-    >
-      <Typography color="text.secondary">Loading…</Typography>
-    </Box>
-  );
-}
-
-interface ActiveErrorStateProps {
-  readonly message: string;
-  readonly onRetry?: () => void;
-}
-
-function ActiveErrorState({ message, onRetry }: ActiveErrorStateProps) {
-  return (
-    <Stack spacing={2}>
-      <Alert severity="error">{message}</Alert>
-      <Stack direction="row" sx={{ gap: 1 }}>
-        {onRetry ? (
-          <Button variant="outlined" size="small" onClick={onRetry}>
-            Try again
-          </Button>
-        ) : null}
-        <Button component={Link} href="/home" variant="outlined" size="small">
-          Back to home
-        </Button>
-      </Stack>
-    </Stack>
-  );
-}
 
 function ActiveEmptyState() {
   return (
@@ -150,6 +81,7 @@ interface ActiveWorkoutSessionProps {
   readonly exercises: readonly ExerciseRecord[];
   readonly ending: boolean;
   readonly onEndingChange: (ending: boolean) => void;
+  readonly renderPage: RenderPage;
 }
 
 function ActiveWorkoutSession({
@@ -157,6 +89,7 @@ function ActiveWorkoutSession({
   exercises,
   ending,
   onEndingChange,
+  renderPage,
 }: ActiveWorkoutSessionProps) {
   const router = useRouter();
   const queue = useSessionCommandQueue();
@@ -494,171 +427,175 @@ function ActiveWorkoutSession({
     })();
   };
 
-  return (
-    <>
-      <ScreenToolbar
-        leading={<BackLink />}
-        title={session.name}
-        actions={
-          <>
+  return renderPage({
+    title: session.name,
+    actions: (
+      <>
+        <Button
+          variant="outlined"
+          color="error"
+          size="small"
+          onClick={handleRequestCancel}
+          disabled={ending}
+        >
+          Cancel
+        </Button>
+        <Button
+          variant="contained"
+          size="small"
+          onClick={handleFinish}
+          disabled={ending}
+        >
+          Finish
+        </Button>
+      </>
+    ),
+    content: (
+      <Stack spacing={2}>
+        {actionError ? <Alert severity="error">{actionError}</Alert> : null}
+        {session.exercises.map((exerciseEntry) => {
+          const exercise = exerciseById.get(exerciseEntry.exerciseId);
+          const exerciseName = exercise?.name ?? 'Unknown exercise';
+          const trackingType = exerciseEntry.trackingType;
+          return (
+            <SessionExerciseCard
+              key={exerciseEntry.id}
+              exerciseEntry={exerciseEntry}
+              exerciseName={exerciseName}
+              expanded={expandedIds.has(exerciseEntry.id)}
+              structuralDisabled={structuralDisabled}
+              onToggle={() => handleToggle(exerciseEntry.id)}
+              onRemove={() =>
+                handleRequestRemoveExercise(exerciseEntry.id, exerciseName)
+              }
+              trackingTypeControl={
+                exercise ? (
+                  <TrackingTypeControl
+                    exerciseName={exerciseName}
+                    value={trackingType}
+                    trigger="icon"
+                    disabled={
+                      ending ||
+                      structuralDisabled ||
+                      trackingPendingIds.has(exercise.id)
+                    }
+                    onChange={(nextTrackingType) =>
+                      handleTrackingTypeChange(exercise.id, nextTrackingType)
+                    }
+                  />
+                ) : null
+              }
+              renderSetRow={(description) => (
+                <TrackingSetRow
+                  trackingType={trackingType}
+                  description={description}
+                  exerciseName={exerciseName}
+                  inputDisabled={ending}
+                  actionsDisabled={structuralDisabled}
+                  onWeightCommit={(weight) =>
+                    handleSetWeight(description.set.id, weight)
+                  }
+                  onRepsCommit={(reps) =>
+                    handleSetReps(description.set.id, reps)
+                  }
+                  onDurationCommit={(duration) =>
+                    handleSetDuration(description.set.id, duration)
+                  }
+                  onAddDrop={() => handleAddDrop(description.set.id)}
+                  onRemove={() => handleRemoveSet(description.set.id)}
+                />
+              )}
+            />
+          );
+        })}
+        <Box sx={{ pt: 1 }}>
+          <ExerciseCombobox
+            label="Add exercise to session"
+            placeholder="Add exercise to session…"
+            exercises={mergedExercises}
+            selectedExerciseIds={selectedExerciseIds}
+            onSelectExercise={handleAddExercise}
+            onCreateExercise={handleCreateExercise}
+            disabled={structuralDisabled}
+          />
+        </Box>
+      </Stack>
+    ),
+    overlays: (
+      <>
+        <CancelWorkoutDialog
+          open={cancelOpen}
+          pending={ending}
+          onClose={handleCloseCancel}
+          onConfirm={handleConfirmCancel}
+        />
+        <Dialog
+          open={removeExerciseTarget !== null}
+          onClose={handleCancelRemoveExercise}
+          aria-labelledby={removeExerciseTitleId}
+          aria-describedby={removeExerciseDescriptionId}
+          maxWidth="xs"
+          fullWidth
+        >
+          <DialogTitle id={removeExerciseTitleId}>
+            Skip/replace this today?
+          </DialogTitle>
+          <DialogContent>
+            <DialogContentText id={removeExerciseDescriptionId}>
+              Remove {removeExerciseTarget?.name ?? ''} from this workout? Your
+              saved workout stays unchanged.
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions>
             <Button
-              variant="outlined"
-              color="error"
-              size="small"
-              onClick={handleRequestCancel}
-              disabled={ending}
+              onClick={handleCancelRemoveExercise}
+              disabled={structuralDisabled}
             >
               Cancel
             </Button>
             <Button
+              color="error"
               variant="contained"
-              size="small"
-              onClick={handleFinish}
-              disabled={ending}
-            >
-              Finish
-            </Button>
-          </>
-        }
-      />
-      <Container maxWidth="sm" sx={{ py: 3 }}>
-        <Stack spacing={2}>
-          {actionError ? <Alert severity="error">{actionError}</Alert> : null}
-          {session.exercises.map((exerciseEntry) => {
-            const exercise = exerciseById.get(exerciseEntry.exerciseId);
-            const exerciseName = exercise?.name ?? 'Unknown exercise';
-            const trackingType = exerciseEntry.trackingType;
-            return (
-              <SessionExerciseCard
-                key={exerciseEntry.id}
-                exerciseEntry={exerciseEntry}
-                exerciseName={exerciseName}
-                expanded={expandedIds.has(exerciseEntry.id)}
-                structuralDisabled={structuralDisabled}
-                onToggle={() => handleToggle(exerciseEntry.id)}
-                onRemove={() =>
-                  handleRequestRemoveExercise(exerciseEntry.id, exerciseName)
-                }
-                trackingTypeControl={
-                  exercise ? (
-                    <TrackingTypeControl
-                      exerciseName={exerciseName}
-                      value={trackingType}
-                      trigger="icon"
-                      disabled={
-                        ending ||
-                        structuralDisabled ||
-                        trackingPendingIds.has(exercise.id)
-                      }
-                      onChange={(nextTrackingType) =>
-                        handleTrackingTypeChange(exercise.id, nextTrackingType)
-                      }
-                    />
-                  ) : null
-                }
-                renderSetRow={(description) => (
-                  <TrackingSetRow
-                    trackingType={trackingType}
-                    description={description}
-                    exerciseName={exerciseName}
-                    inputDisabled={ending}
-                    actionsDisabled={structuralDisabled}
-                    onWeightCommit={(weight) =>
-                      handleSetWeight(description.set.id, weight)
-                    }
-                    onRepsCommit={(reps) =>
-                      handleSetReps(description.set.id, reps)
-                    }
-                    onDurationCommit={(duration) =>
-                      handleSetDuration(description.set.id, duration)
-                    }
-                    onAddDrop={() => handleAddDrop(description.set.id)}
-                    onRemove={() => handleRemoveSet(description.set.id)}
-                  />
-                )}
-              />
-            );
-          })}
-          <Box sx={{ pt: 1 }}>
-            <ExerciseCombobox
-              label="Add exercise to session"
-              placeholder="Add exercise to session…"
-              exercises={mergedExercises}
-              selectedExerciseIds={selectedExerciseIds}
-              onSelectExercise={handleAddExercise}
-              onCreateExercise={handleCreateExercise}
+              onClick={handleConfirmRemoveExercise}
               disabled={structuralDisabled}
-            />
-          </Box>
-        </Stack>
-      </Container>
-      <CancelWorkoutDialog
-        open={cancelOpen}
-        pending={ending}
-        onClose={handleCloseCancel}
-        onConfirm={handleConfirmCancel}
-      />
-      <Dialog
-        open={removeExerciseTarget !== null}
-        onClose={handleCancelRemoveExercise}
-        aria-labelledby={removeExerciseTitleId}
-        aria-describedby={removeExerciseDescriptionId}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle id={removeExerciseTitleId}>
-          Skip/replace this today?
-        </DialogTitle>
-        <DialogContent>
-          <DialogContentText id={removeExerciseDescriptionId}>
-            Remove {removeExerciseTarget?.name ?? ''} from this workout? Your
-            saved workout stays unchanged.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button
-            onClick={handleCancelRemoveExercise}
-            disabled={structuralDisabled}
-          >
-            Cancel
-          </Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={handleConfirmRemoveExercise}
-            disabled={structuralDisabled}
-          >
-            Remove
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </>
-  );
+            >
+              Remove
+            </Button>
+          </DialogActions>
+        </Dialog>
+      </>
+    ),
+  });
 }
 
-export function ActiveWorkout() {
+export interface ActiveWorkoutProps {
+  readonly renderPage: RenderPage;
+}
+
+export function ActiveWorkout({ renderPage }: ActiveWorkoutProps) {
   const storageState = useStorageState();
   const activeQuery = useActiveSession();
   const exercisesQuery = useExercises();
   const [ending, setEnding] = useState(false);
 
   if (storageState.status === 'loading') {
-    return (
-      <ActiveStateScreen>
-        <ActiveLoadingState />
-      </ActiveStateScreen>
-    );
+    return renderPage({
+      title: 'Active workout',
+      content: <LoadingState label="Loading active workout" />,
+    });
   }
 
   if (storageState.status === 'error') {
-    return (
-      <ActiveStateScreen>
-        <ActiveErrorState
+    return renderPage({
+      title: 'Active workout',
+      content: (
+        <ErrorPanel
           message={storageState.message}
           onRetry={storageState.retry}
+          back={{ href: '/home', label: 'Back to home' }}
         />
-      </ActiveStateScreen>
-    );
+      ),
+    });
   }
 
   const activeLoading =
@@ -666,34 +603,38 @@ export function ActiveWorkout() {
     (activeQuery.data === null && activeQuery.isFetching) ||
     exercisesQuery.isPending;
   if (activeLoading) {
-    return (
-      <ActiveStateScreen>
-        <ActiveLoadingState />
-      </ActiveStateScreen>
-    );
+    return renderPage({
+      title: 'Active workout',
+      content: <LoadingState label="Loading active workout" />,
+    });
   }
 
   if (activeQuery.isError || exercisesQuery.isError) {
-    return (
-      <ActiveStateScreen>
-        <ActiveErrorState
+    return renderPage({
+      title: 'Active workout',
+      content: (
+        <ErrorPanel
           message="The active workout could not be loaded."
           onRetry={() => {
             void activeQuery.refetch();
             void exercisesQuery.refetch();
           }}
+          back={{ href: '/home', label: 'Back to home' }}
         />
-      </ActiveStateScreen>
-    );
+      ),
+    });
   }
 
   const activeSession = activeQuery.data ?? null;
   if (!activeSession) {
-    return (
-      <ActiveStateScreen>
-        {ending ? <ActiveLoadingState /> : <ActiveEmptyState />}
-      </ActiveStateScreen>
-    );
+    return renderPage({
+      title: 'Active workout',
+      content: ending ? (
+        <LoadingState label="Loading active workout" />
+      ) : (
+        <ActiveEmptyState />
+      ),
+    });
   }
 
   return (
@@ -703,6 +644,7 @@ export function ActiveWorkout() {
       exercises={exercisesQuery.data ?? []}
       ending={ending}
       onEndingChange={setEnding}
+      renderPage={renderPage}
     />
   );
 }
