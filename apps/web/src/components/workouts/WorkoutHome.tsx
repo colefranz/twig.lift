@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   CardContent,
+  Snackbar,
   Stack,
   Typography,
 } from '@mui/material';
@@ -23,9 +24,11 @@ import {
 } from '../../hooks/useGymCommands';
 import {
   useActiveSession,
+  useExercises,
   useWorkoutTemplates,
 } from '../../hooks/useGymQueries';
 import { useSessionCommandQueue } from '../../hooks/useSessionCommandQueue';
+import { useShareWorkout } from '../../hooks/useShareWorkout';
 import { formatRelativeTime } from '../../lib/relative-time';
 import { useStorageState } from '../../lib/storage/storage-context';
 import { ErrorPanel } from '../screen/ErrorPanel';
@@ -37,6 +40,8 @@ import { StartConflictDialog } from './StartConflictDialog';
 import { WorkoutCard } from './WorkoutCard';
 
 type TemplateState = WorkoutTemplate | null;
+
+const EMPTY_TEMPLATES: readonly WorkoutTemplate[] = [];
 
 interface ResumeBannerProps {
   readonly session: WorkoutSession;
@@ -121,9 +126,12 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   const storageState = useStorageState();
   const activeQuery = useActiveSession();
   const templatesQuery = useWorkoutTemplates();
+  const exercisesQuery = useExercises();
   const startSession = useStartSession();
   const softDeleteTemplate = useSoftDeleteTemplate();
   const sessionQueue = useSessionCommandQueue();
+  const templates = templatesQuery.data ?? EMPTY_TEMPLATES;
+  const shareWorkout = useShareWorkout(templates, exercisesQuery.data);
   const [startTarget, setStartTarget] = useState<TemplateState>(null);
   const [conflictError, setConflictError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TemplateState>(null);
@@ -132,11 +140,12 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const activeSession = activeQuery.data ?? null;
-  const templates = templatesQuery.data ?? [];
   const isQueryPending = activeQuery.isPending || templatesQuery.isPending;
-  const isQueryError = activeQuery.isError || templatesQuery.isError;
+  const isQueryError =
+    activeQuery.isError || templatesQuery.isError || exercisesQuery.isError;
 
   const openConflict = (template: WorkoutTemplate) => {
+    shareWorkout.clearNotice();
     setConflictError(null);
     setStartTarget(template);
   };
@@ -147,6 +156,7 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   };
 
   const handleStart = (template: WorkoutTemplate) => {
+    shareWorkout.clearNotice();
     setActionError(null);
     if (activeSession) {
       openConflict(template);
@@ -195,6 +205,7 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   };
 
   const handleRequestCancel = () => {
+    shareWorkout.clearNotice();
     setActionError(null);
     setCancelOpen(true);
   };
@@ -231,8 +242,14 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   };
 
   const handleRequestDelete = (template: WorkoutTemplate) => {
+    shareWorkout.clearNotice();
     setActionError(null);
     setDeleteTarget(template);
+  };
+
+  const handleShare = (template: WorkoutTemplate) => {
+    setActionError(null);
+    shareWorkout.share(template);
   };
 
   const handleCancelDelete = () => {
@@ -279,6 +296,7 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
                 onRetry={() => {
                   void activeQuery.refetch();
                   void templatesQuery.refetch();
+                  void exercisesQuery.refetch();
                 }}
                 back={{ href: '/home', label: 'Back to home' }}
               />
@@ -303,7 +321,13 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
                         key={template.id}
                         template={template}
                         startDisabled={startSession.isPending}
+                        shareDisabled={
+                          !shareWorkout.canShare(template.id) ||
+                          shareWorkout.isSharing
+                        }
+                        onMenuOpen={shareWorkout.dismissNotice}
                         onStart={handleStart}
+                        onShare={handleShare}
                         onDelete={handleRequestDelete}
                       />
                     ))}
@@ -338,6 +362,27 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
           onCancel={handleCancelDelete}
           onConfirm={handleConfirmDelete}
         />
+        {shareWorkout.notice ? (
+          <Snackbar
+            key={shareWorkout.notice.id}
+            open
+            autoHideDuration={6000}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+            onClose={(_, reason) => {
+              if (reason === 'clickaway') {
+                return;
+              }
+              shareWorkout.dismissNotice();
+            }}
+          >
+            <Alert
+              severity={shareWorkout.notice.severity}
+              onClose={shareWorkout.dismissNotice}
+            >
+              {shareWorkout.notice.message}
+            </Alert>
+          </Snackbar>
+        ) : null}
       </>
     ),
   });

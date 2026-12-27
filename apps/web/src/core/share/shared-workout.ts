@@ -22,6 +22,8 @@ export const INVALID_SHARED_WORKOUT_MESSAGE =
 export const SHARED_WORKOUT_MISSING_EXERCISE_MESSAGE =
   'This workout references an exercise that is no longer available.';
 
+export type ShareableWorkout = Pick<WorkoutTemplate, 'name' | 'exerciseIds'>;
+
 const codec = createTransferCodec({
   prefix: SHARED_WORKOUT_TRANSFER_PREFIX,
   invalidMessage: INVALID_SHARED_WORKOUT_MESSAGE,
@@ -67,7 +69,7 @@ export async function decodeSharedWorkout(raw: string): Promise<SharedWorkout> {
 }
 
 export function buildSharedWorkout(
-  template: Pick<WorkoutTemplate, 'name' | 'exerciseIds'>,
+  template: ShareableWorkout,
   exercises: readonly ExerciseRecord[],
 ): SharedWorkout {
   const exercisesById = new Map(

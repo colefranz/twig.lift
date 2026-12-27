@@ -11,6 +11,7 @@ import {
   SNAPSHOT_FILENAME,
   SNAPSHOT_TRANSFER_PREFIX,
   createClipboardTransport,
+  createClipboardWriter,
   type ClipboardText,
   createFileSnapshotReader,
   createFileSnapshotWriter,
@@ -158,6 +159,89 @@ describe('clipboard transport', () => {
 
     await expect(failed.writeRaw(snapshot)).rejects.toMatchObject({
       message: CLIPBOARD_WRITE_ERROR,
+      code: 'clipboard-write',
+    });
+  });
+});
+
+describe('clipboard writer', () => {
+  const messages = {
+    unavailable: 'Clipboard is not available.',
+    writeError: 'Could not copy.',
+  };
+
+  it('writes raw text through an injected clipboard', async () => {
+    const writeText = vi.fn(async (_text: string) => undefined);
+    const clipboard = createClipboardWriter(messages, { writeText });
+
+    await clipboard.writeText('https://example.com/create/?share=abc');
+
+    expect(writeText).toHaveBeenCalledWith(
+      'https://example.com/create/?share=abc',
+    );
+  });
+
+  it('invokes the underlying writer synchronously', () => {
+    const writeText = vi.fn(async (_text: string) => undefined);
+    const clipboard = createClipboardWriter(messages, { writeText });
+
+    const pending = clipboard.writeText('hello');
+
+    expect(writeText).toHaveBeenCalledWith('hello');
+    return pending;
+  });
+
+  it('resolves the browser clipboard lazily on each write', async () => {
+    const writeText = vi.fn(async (_text: string) => undefined);
+    const clipboard = createClipboardWriter(messages);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+
+    await clipboard.writeText('hello');
+
+    expect(writeText).toHaveBeenCalledWith('hello');
+  });
+
+  it('rejects with the unavailable message when no clipboard exists', async () => {
+    vi.stubGlobal('navigator', undefined);
+    const clipboard = createClipboardWriter(messages);
+
+    await expect(clipboard.writeText('hello')).rejects.toMatchObject({
+      message: messages.unavailable,
+      code: 'clipboard-unavailable',
+    });
+
+    vi.stubGlobal('navigator', { clipboard: {} });
+    const missing = createClipboardWriter(messages);
+
+    await expect(missing.writeText('hello')).rejects.toMatchObject({
+      message: messages.unavailable,
+      code: 'clipboard-unavailable',
+    });
+  });
+
+  it('wraps clipboard write failures with the supplied message', async () => {
+    const clipboard = createClipboardWriter(messages, {
+      writeText: async () => {
+        throw new Error('NotAllowedError: Write permission denied.');
+      },
+    });
+
+    await expect(clipboard.writeText('hello')).rejects.toMatchObject({
+      message: messages.writeError,
+      code: 'clipboard-write',
+    });
+  });
+
+  it('wraps clipboard access failures with the supplied message', async () => {
+    vi.stubGlobal('navigator', {
+      get clipboard() {
+        throw new Error('SecurityError: clipboard blocked.');
+      },
+    });
+    const clipboard = createClipboardWriter(messages);
+
+    await expect(clipboard.writeText('hello')).rejects.toMatchObject({
+      message: messages.writeError,
       code: 'clipboard-write',
     });
   });

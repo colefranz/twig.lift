@@ -20,15 +20,21 @@ import { MoreIcon } from '../AppIcons';
 export interface WorkoutCardProps {
   readonly template: WorkoutTemplate;
   readonly startDisabled?: boolean;
+  readonly shareDisabled?: boolean;
   readonly onStart: (template: WorkoutTemplate) => void;
+  readonly onShare: (template: WorkoutTemplate) => void;
   readonly onDelete: (template: WorkoutTemplate) => void;
+  readonly onMenuOpen?: () => void;
 }
 
 export function WorkoutCard({
   template,
   startDisabled = false,
+  shareDisabled = false,
   onStart,
+  onShare,
   onDelete,
+  onMenuOpen,
 }: WorkoutCardProps) {
   const menuButtonId = useId();
   const menuId = useId();
@@ -50,7 +56,7 @@ export function WorkoutCard({
                 gap: 2,
               }}
             >
-              <Box sx={{ flex: 1 }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography component="h2" variant="subtitle1">
                   {template.name}
                 </Typography>
@@ -72,9 +78,10 @@ export function WorkoutCard({
                 aria-haspopup="menu"
                 aria-controls={menuOpen ? menuId : undefined}
                 aria-expanded={menuOpen ? 'true' : undefined}
-                onClick={(event) =>
-                  setMenuAnchor(event.currentTarget as HTMLElement)
-                }
+                onClick={(event) => {
+                  onMenuOpen?.();
+                  setMenuAnchor(event.currentTarget as HTMLElement);
+                }}
               >
                 <MoreIcon fontSize="small" />
               </IconButton>
@@ -88,6 +95,15 @@ export function WorkoutCard({
         open={menuOpen}
         onClose={closeMenu}
       >
+        <MenuItem
+          disabled={shareDisabled}
+          onClick={() => {
+            closeMenu();
+            onShare(template);
+          }}
+        >
+          Share
+        </MenuItem>
         <MenuItem
           component={Link}
           href={`/edit?id=${encodeURIComponent(template.id)}`}
