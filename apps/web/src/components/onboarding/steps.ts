@@ -8,6 +8,7 @@ import { InstallStep } from './InstallStep';
 export interface OnboardingStepContext {
   readonly hasActiveUser: boolean;
   readonly isStandalone: boolean;
+  readonly isMobile: boolean;
 }
 
 export interface OnboardingStepProps {
@@ -24,7 +25,7 @@ export interface OnboardingStep {
 export const INSTALL_STEP: OnboardingStep = {
   id: 'install',
   title: 'Install',
-  isApplicable: ({ isStandalone }) => !isStandalone,
+  isApplicable: ({ isStandalone, isMobile }) => !isStandalone && isMobile,
   Component: InstallStep,
 };
 

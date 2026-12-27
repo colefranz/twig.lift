@@ -18,7 +18,7 @@ import {
   type ReactNode,
 } from 'react';
 import { browserIdentity, resolveStepIndex } from '../../core/identity';
-import { useIsStandalone } from '../../lib/pwa/standalone';
+import { useIsMobile, useIsStandalone } from '../../lib/pwa/standalone';
 import {
   SAFE_AREA_BOTTOM,
   SAFE_AREA_LEFT,
@@ -48,12 +48,15 @@ export function OnboardingFlow({
   const router = useRouter();
   const isStandalone = useIsStandalone();
   const [isStandaloneAtMount] = useState(isStandalone);
+  const isMobile = useIsMobile();
+  const [isMobileAtMount] = useState(isMobile);
   const stepContext = useMemo<OnboardingStepContext>(
     () => ({
       hasActiveUser: accountName !== null,
       isStandalone: isStandaloneAtMount,
+      isMobile: isMobileAtMount,
     }),
-    [accountName, isStandaloneAtMount],
+    [accountName, isMobileAtMount, isStandaloneAtMount],
   );
   const steps = useMemo(
     () => stepRegistry.filter((step) => step.isApplicable(stepContext)),

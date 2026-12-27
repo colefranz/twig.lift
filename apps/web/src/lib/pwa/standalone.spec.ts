@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isIos, isIosStandalone, isStandalone } from './standalone';
+import { isIos, isIosStandalone, isMobile, isStandalone } from './standalone';
 
 function stubBrowser(options: {
   matching?: readonly string[];
@@ -74,6 +74,34 @@ describe('isIos', () => {
       userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36',
     });
     expect(isIos()).toBe(false);
+  });
+});
+
+describe('isMobile', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('detects iOS and Android but not desktop', () => {
+    vi.stubGlobal('window', undefined);
+    expect(isMobile()).toBe(false);
+
+    stubBrowser({
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15',
+    });
+    expect(isMobile()).toBe(true);
+
+    stubBrowser({
+      userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36',
+    });
+    expect(isMobile()).toBe(true);
+
+    stubBrowser({
+      userAgent:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
+    });
+    expect(isMobile()).toBe(false);
   });
 });
 

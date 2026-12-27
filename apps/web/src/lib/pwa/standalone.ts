@@ -9,6 +9,7 @@ const DISPLAY_MODE_QUERIES = [
 ] as const;
 
 const IOS_USER_AGENT = /iPad|iPhone|iPod/;
+const ANDROID_USER_AGENT = /Android/i;
 
 export function isIos(): boolean {
   if (typeof window === 'undefined') {
@@ -32,6 +33,14 @@ export function isIosStandalone(): boolean {
     (navigator as Navigator & { standalone?: boolean }).standalone === true ||
     (isIos() && window.matchMedia('(display-mode: standalone)').matches)
   );
+}
+
+export function isMobile(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+
+  return isIos() || ANDROID_USER_AGENT.test(window.navigator.userAgent);
 }
 
 export function isStandalone(): boolean {
@@ -69,4 +78,8 @@ export function useIsStandalone(): boolean {
 
 export function useIsIos(): boolean {
   return useSyncExternalStore(subscribeNoop, isIos, () => false);
+}
+
+export function useIsMobile(): boolean {
+  return useSyncExternalStore(subscribeNoop, isMobile, () => false);
 }
