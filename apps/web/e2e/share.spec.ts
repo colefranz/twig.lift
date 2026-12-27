@@ -214,10 +214,10 @@ test('resumes a pending share from the signed-in landing page', async ({
 }) => {
   const code = await encodeSharedWorkout(SHARED_WORKOUT);
   await seedUser(page);
-  await page.evaluate(
-    ({ key, value }) => sessionStorage.setItem(key, value),
-    { key: PENDING_SHARED_WORKOUT_KEY, value: code },
-  );
+  await page.evaluate(({ key, value }) => sessionStorage.setItem(key, value), {
+    key: PENDING_SHARED_WORKOUT_KEY,
+    value: code,
+  });
   await page.goto('./');
 
   await expect(page).toHaveURL(/\/create\/\?share=/);
@@ -229,24 +229,25 @@ test('rejects an invalid share link when signed in and clears a matching pending
   page,
 }) => {
   await openAsUser(page);
-  await page.evaluate(
-    ({ key, value }) => sessionStorage.setItem(key, value),
-    { key: PENDING_SHARED_WORKOUT_KEY, value: 'not-valid' },
-  );
+  await page.evaluate(({ key, value }) => sessionStorage.setItem(key, value), {
+    key: PENDING_SHARED_WORKOUT_KEY,
+    value: 'not-valid',
+  });
   await openShareLink(page, 'not-valid');
 
   await expect(page.getByText(INVALID_SHARED_WORKOUT_MESSAGE)).toBeVisible();
   await expect(page).toHaveURL(/\/create\/\?share=not-valid$/);
   await expect.poll(() => readPendingCode(page)).toBeNull();
 
-  await page.evaluate(
-    ({ key, value }) => sessionStorage.setItem(key, value),
-    { key: PENDING_SHARED_WORKOUT_KEY, value: 'twiglift-workout1.other' },
-  );
+  const otherCode = `${SHARED_WORKOUT_TRANSFER_PREFIX}other`;
+  await page.evaluate(({ key, value }) => sessionStorage.setItem(key, value), {
+    key: PENDING_SHARED_WORKOUT_KEY,
+    value: otherCode,
+  });
   await openShareLink(page, 'not-valid');
 
   await expect(page.getByText(INVALID_SHARED_WORKOUT_MESSAGE)).toBeVisible();
-  expect(await readPendingCode(page)).toBe('twiglift-workout1.other');
+  expect(await readPendingCode(page)).toBe(otherCode);
 });
 
 test('rejects an invalid share link when signed out and stays on create', async ({

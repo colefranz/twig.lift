@@ -275,7 +275,7 @@ export function createGymService(storage: Storage): GymService {
           const records: ExerciseRecord[] = [];
           for (const input of requested) {
             const nameKey = normalizeExerciseName(input.name);
-            let record = resolved.get(nameKey);
+            let record = resolved.get(nameKey) ?? null;
             if (!record) {
               record = await writer.getByNameKey(nameKey);
             }

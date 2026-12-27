@@ -7,9 +7,7 @@ import { BackLink } from '../../components/screen/BackLink';
 import { PageShell } from '../../components/screen/PageShell';
 import { RequireUser } from '../../components/screen/RequireUser';
 import type { RenderPage } from '../../components/screen/page-model';
-import {
-  SharedWorkoutEntry,
-} from '../../components/workouts/SharedWorkoutEntry';
+import { SharedWorkoutEntry } from '../../components/workouts/SharedWorkoutEntry';
 import { WorkoutBuilder } from '../../components/workouts/WorkoutBuilder';
 
 const renderCreatePage: RenderPage = (page) => (
