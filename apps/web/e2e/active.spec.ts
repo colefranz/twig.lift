@@ -15,6 +15,9 @@ const BENCH_ENTRY_ID = '77777777-7777-4777-8777-777777777777';
 const SQUAT_ENTRY_ID = '88888888-8888-4888-8888-888888888888';
 const BENCH_SET_ID = '99999999-9999-4999-8999-999999999999';
 const SQUAT_SET_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const COMPLETED_SESSION_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const COMPLETED_BENCH_ENTRY_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const COMPLETED_BENCH_SET_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 
 interface StoredSessionSummary {
   readonly id: string;
@@ -30,17 +33,47 @@ interface StoredSessionSummary {
   }>;
 }
 
-function buildSnapshot(options: { active?: boolean } = {}) {
+function buildSnapshot(options: { active?: boolean; history?: boolean } = {}) {
   const now = Date.now();
   const minutesAgo = (minutes: number) =>
     new Date(now - minutes * 60_000).toISOString();
   const templateCreatedAt = minutesAgo(3 * 24 * 60);
   const pullCreatedAt = minutesAgo(2 * 24 * 60);
   const startedAt = minutesAgo(5);
+  const historyStartedAt = minutesAgo(24 * 60);
+  const historyCompletedAt = minutesAgo(23 * 60);
+  const completedSessions = options.history
+    ? [
+        {
+          id: COMPLETED_SESSION_ID,
+          templateId: PUSH_TEMPLATE_ID,
+          name: 'Push Day',
+          status: 'completed',
+          startedAt: historyStartedAt,
+          completedAt: historyCompletedAt,
+          updatedAt: historyCompletedAt,
+          exercises: [
+            {
+              id: COMPLETED_BENCH_ENTRY_ID,
+              exerciseId: EXERCISE_BENCH_ID,
+              sets: [
+                {
+                  id: COMPLETED_BENCH_SET_ID,
+                  weight: 135,
+                  reps: 8,
+                  parentSetId: null,
+                },
+              ],
+            },
+          ],
+        },
+      ]
+    : [];
   const workoutSessions =
     options.active === false
-      ? []
+      ? completedSessions
       : [
+          ...completedSessions,
           {
             id: ACTIVE_SESSION_ID,
             templateId: PUSH_TEMPLATE_ID,
@@ -411,7 +444,7 @@ test('orders drops under their parent, deletes drops, and cascades working set d
     0,
   );
   await expect(setInput(page, 'Bench Press set 3 weight')).toHaveCount(0);
-  await expect(setInput(page, 'Bench Press set 2 weight')).toHaveValue('');
+  await expect(setInput(page, 'Bench Press set 2 weight')).toHaveValue('100');
   await expect(button(page, 'Remove Bench Press set 2')).toBeDisabled();
   await expect(
     button(page, 'Add drop set to Bench Press set 2'),
@@ -529,6 +562,79 @@ test('finishes the workout, cleans up rows, and shows last performance next time
   await expect(page).toHaveURL(/\/active\/?$/);
   await expectActiveHeading(page, 'Push Day');
   await expect(page.getByText('Last: 135×8')).toBeVisible();
+});
+
+test('prefills weight from history, commits it with reps, and survives reload', async ({
+  page,
+}) => {
+  await openActive(page, buildSnapshot({ history: true }));
+  await expectActiveHeading(page, 'Push Day');
+
+  const weight = setInput(page, 'Bench Press set 1 weight');
+  const reps = setInput(page, 'Bench Press set 1 reps');
+  await expect(weight).toHaveValue('135');
+  await reps.fill('8');
+  await expect(setInput(page, 'Bench Press set 2 weight')).toBeVisible();
+  await expect(weight).toHaveValue('135');
+
+  const stored = await readSessions(page);
+  const active = stored.find((session) => session.id === ACTIVE_SESSION_ID);
+  const bench = active?.exercises.find(
+    (entry) => entry.exerciseId === EXERCISE_BENCH_ID,
+  );
+  expect(bench?.sets).toHaveLength(2);
+  expect(bench?.sets[0]).toMatchObject({ weight: 135, reps: 8 });
+  expect(bench?.sets[1]).toMatchObject({ weight: null, reps: null });
+
+  await page.reload();
+  await expectActiveHeading(page, 'Push Day');
+  await expect(setInput(page, 'Bench Press set 1 weight')).toHaveValue('135');
+  await expect(setInput(page, 'Bench Press set 1 reps')).toHaveValue('8');
+  await expect(setInput(page, 'Bench Press set 2 weight')).toHaveValue('135');
+});
+
+test('clearing prefilled weight suppresses the suggestion', async ({
+  page,
+}) => {
+  await openActive(page, buildSnapshot({ history: true }));
+  await expectActiveHeading(page, 'Push Day');
+
+  const weight = setInput(page, 'Bench Press set 1 weight');
+  const reps = setInput(page, 'Bench Press set 1 reps');
+  await expect(weight).toHaveValue('135');
+  await weight.fill('');
+  await expect(weight).toHaveValue('');
+  await reps.fill('8');
+  await expect(weight).toHaveValue('');
+
+  await page.reload();
+  await expectActiveHeading(page, 'Push Day');
+  await expect(setInput(page, 'Bench Press set 1 weight')).toHaveValue('');
+  await expect(setInput(page, 'Bench Press set 1 reps')).toHaveValue('8');
+});
+
+test('commits prefilled weight and reps before finishing', async ({ page }) => {
+  await openActive(page, buildSnapshot({ history: true }));
+  await expectActiveHeading(page, 'Push Day');
+
+  await expect(setInput(page, 'Bench Press set 1 weight')).toHaveValue('135');
+  await setInput(page, 'Bench Press set 1 reps').fill('8');
+  await button(page, 'Finish').click();
+  await expect(page).toHaveURL(/\/home\/?$/);
+  await expect(article(page, 'Push Day')).toBeVisible();
+
+  const stored = await readSessions(page);
+  const finished = stored.find((session) => session.id === ACTIVE_SESSION_ID);
+  expect(finished).toMatchObject({ status: 'completed', name: 'Push Day' });
+  const bench = finished?.exercises.find(
+    (entry) => entry.exerciseId === EXERCISE_BENCH_ID,
+  );
+  expect(bench?.sets).toHaveLength(1);
+  expect(bench?.sets[0]).toMatchObject({
+    weight: 135,
+    reps: 8,
+    parentSetId: null,
+  });
 });
 
 test('shows a recoverable empty state when no session is active', async ({

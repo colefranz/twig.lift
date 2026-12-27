@@ -114,18 +114,28 @@ function ActiveWorkoutSessionContent({ model }: ActiveWorkoutSessionPartProps) {
             />
           ) : null
         }
-        renderSetRow={(description, { trackingType, exerciseName }) => (
+        renderSetRow={(
+          description,
+          { trackingType, exerciseName },
+          suggestedWeight,
+        ) => (
           <TrackingSetRow
             trackingType={trackingType}
             description={description}
             exerciseName={exerciseName}
+            suggestedWeight={suggestedWeight}
             inputDisabled={ending}
             actionsDisabled={structuralDisabled}
             onWeightCommit={(weight) =>
               model.commitSetField('weight', description.set.id, weight)
             }
-            onRepsCommit={(reps) =>
-              model.commitSetField('reps', description.set.id, reps)
+            onRepsCommit={(reps, weightPrefill) =>
+              model.commitSetValues(
+                description.set.id,
+                weightPrefill != null
+                  ? { weight: weightPrefill, reps }
+                  : { reps },
+              )
             }
             onDurationCommit={(duration) =>
               model.commitSetField('duration', description.set.id, duration)

@@ -7,5 +7,6 @@ export * from './seed';
 export * from './service';
 export * from './session-calendar';
 export * from './session-format';
+export * from './set-prefill';
 export * from './template-draft';
 export * from './transitions';

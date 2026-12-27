@@ -13,6 +13,7 @@ import { useSessionCommandQueue } from '../../hooks/useSessionCommandQueue';
 import {
   useSessionSetCommit,
   type CommitSetField,
+  type CommitSetValues,
 } from '../../hooks/useSessionSetCommit';
 import { useTrackingTypeChange } from '../../hooks/useTrackingTypeChange';
 import { commandErrorMessage } from '../../lib/command-error-message';
@@ -42,6 +43,7 @@ export interface ActiveWorkoutSessionModel {
   readonly cancelOpen: boolean;
   readonly removeExerciseTarget: RemoveExerciseTarget | null;
   readonly commitSetField: CommitSetField;
+  readonly commitSetValues: CommitSetValues;
   readonly changeTrackingType: (
     exerciseId: string,
     trackingType: TrackingType,
@@ -99,7 +101,7 @@ export function useActiveWorkoutSession({
       onError: setActionError,
     });
 
-  const commitSetField = useSessionSetCommit({
+  const { commitSetField, commitSetValues } = useSessionSetCommit({
     ending,
     queue,
     onError: setActionError,
@@ -251,6 +253,7 @@ export function useActiveWorkoutSession({
     cancelOpen,
     removeExerciseTarget,
     commitSetField,
+    commitSetValues,
     changeTrackingType,
     toggleExpanded,
     addDrop,

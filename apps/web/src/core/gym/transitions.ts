@@ -15,11 +15,14 @@ export interface GymClock {
   createId(): string;
 }
 
-export interface UpdateSessionSetInput {
-  readonly setId: string;
+export interface SessionSetValues {
   readonly weight?: number | null;
   readonly reps?: number | null;
   readonly duration?: number | null;
+}
+
+export interface UpdateSessionSetInput extends SessionSetValues {
+  readonly setId: string;
 }
 
 export interface AddDropSetInput {

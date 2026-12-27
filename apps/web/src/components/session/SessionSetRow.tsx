@@ -1,7 +1,7 @@
 'use client';
 
 import { Box, IconButton, TextField, Typography } from '@mui/material';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import type { SessionSetDescription } from '../../core/gym/session-format';
 import type { BufferedNumberInput } from '../../hooks/useBufferedNumber';
 import { CloseIcon } from '../AppIcons';
@@ -98,6 +98,8 @@ export function SessionSetValueField({
           inputMode,
           'aria-label': label,
           autoComplete: 'off',
+          onFocus: (event: FocusEvent<HTMLInputElement>) =>
+            event.currentTarget.select(),
           onKeyDown: handleKeyDown,
         },
       }}

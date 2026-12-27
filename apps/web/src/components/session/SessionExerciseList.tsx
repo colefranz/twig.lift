@@ -29,6 +29,7 @@ export interface SessionExerciseListProps {
   readonly renderSetRow: (
     description: SessionSetDescription,
     context: SessionExerciseContext,
+    suggestedWeight: number | null,
   ) => ReactNode;
 }
 
@@ -73,7 +74,9 @@ export function SessionExerciseList({
                 : undefined
             }
             trackingTypeControl={renderTrackingTypeControl?.(context) ?? null}
-            renderSetRow={(description) => renderSetRow(description, context)}
+            renderSetRow={(description, suggestedWeight) =>
+              renderSetRow(description, context, suggestedWeight)
+            }
           />
         );
       })}

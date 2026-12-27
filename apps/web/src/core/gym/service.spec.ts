@@ -545,6 +545,39 @@ describe('session editing', () => {
     ]);
   });
 
+  it('commits set values atomically in a single write', async () => {
+    const { storage, gym } = trackService();
+    await addExercise(storage, 'ex-a', 'Exercise A');
+    const template = await gym.createTemplate({
+      name: 'Push Day',
+      exerciseIds: ['ex-a'],
+    });
+    const started = await gym.startSession(template.id);
+    const setId = started.exercises[0]!.sets[0]!.id;
+    const events = collectWrites(storage);
+
+    const filled = await gym.setSessionSetValues(setId, {
+      weight: 100,
+      reps: 5,
+    });
+
+    expect(events).toEqual([{ stores: ['workoutSessions'], origin: 'local' }]);
+    expect(filled.exercises[0]!.sets).toHaveLength(2);
+    expect(filled.exercises[0]!.sets[0]).toMatchObject({
+      id: setId,
+      weight: 100,
+      reps: 5,
+    });
+
+    await expect(
+      gym.setSessionSetValues(setId, { weight: 80, reps: -1 }),
+    ).rejects.toBeInstanceOf(GymValidationError);
+    expect(events).toHaveLength(1);
+    expect((await gym.getActiveSession())!.exercises[0]!.sets[0]).toMatchObject(
+      { weight: 100, reps: 5 },
+    );
+  });
+
   it('edits sets, orders drops, removes sets, and cleans up on finish', async () => {
     const { storage, gym } = trackService();
     await addExercise(storage, 'ex-a', 'Exercise A');

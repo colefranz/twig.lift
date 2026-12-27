@@ -76,6 +76,10 @@ export interface GymService {
     templateId: string,
     options?: StartSessionOptions,
   ): Promise<WorkoutSession>;
+  setSessionSetValues(
+    setId: string,
+    values: transitions.SessionSetValues,
+  ): Promise<WorkoutSession>;
   setSessionSetWeight(
     setId: string,
     weight: number | null,
@@ -208,6 +212,15 @@ export function createGymService(storage: Storage): GymService {
       storage.gym.workoutSessions.write((sessions) =>
         writeActiveSession(sessions, transform),
       ),
+    );
+  }
+
+  async function setSessionSetValues(
+    setId: string,
+    values: transitions.SessionSetValues,
+  ): Promise<WorkoutSession> {
+    return mutateActiveSession((session) =>
+      transitions.updateSessionSet(session, { ...values, setId }, clock),
     );
   }
 
@@ -429,22 +442,18 @@ export function createGymService(storage: Storage): GymService {
       );
     },
 
+    setSessionSetValues,
+
     async setSessionSetWeight(setId, weight) {
-      return mutateActiveSession((session) =>
-        transitions.updateSessionSet(session, { setId, weight }, clock),
-      );
+      return setSessionSetValues(setId, { weight });
     },
 
     async setSessionSetReps(setId, reps) {
-      return mutateActiveSession((session) =>
-        transitions.updateSessionSet(session, { setId, reps }, clock),
-      );
+      return setSessionSetValues(setId, { reps });
     },
 
     async setSessionSetDuration(setId, duration) {
-      return mutateActiveSession((session) =>
-        transitions.updateSessionSet(session, { setId, duration }, clock),
-      );
+      return setSessionSetValues(setId, { duration });
     },
 
     async addDropSet(parentSetId) {

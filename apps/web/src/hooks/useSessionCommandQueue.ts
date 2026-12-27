@@ -7,13 +7,14 @@ import type {
 } from '@branz/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
-import type { GymService } from '../core/gym';
+import type { GymService, SessionSetValues } from '../core/gym';
 import { GymNotFoundError } from '../core/gym/errors';
 import { createSerialQueue, type SerialQueue } from '../lib/serial-queue';
 import { gymKeys } from '../lib/storage/query-keys';
 import { useGymService } from './useGymQueries';
 
 export interface SessionCommandQueue {
+  setValues(setId: string, values: SessionSetValues): Promise<WorkoutSession>;
   setWeight(setId: string, weight: number | null): Promise<WorkoutSession>;
   setReps(setId: string, reps: number | null): Promise<WorkoutSession>;
   setDuration(setId: string, duration: number | null): Promise<WorkoutSession>;
@@ -143,6 +144,8 @@ export function useSessionCommandQueue(): SessionCommandQueue {
 
   return useMemo<SessionCommandQueue>(
     () => ({
+      setValues: (setId, values) =>
+        runActive((gym) => gym.setSessionSetValues(setId, values)),
       setWeight: (setId, weight) =>
         runActive((gym) => gym.setSessionSetWeight(setId, weight)),
       setReps: (setId, reps) =>

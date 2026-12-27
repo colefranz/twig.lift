@@ -16,6 +16,7 @@ import {
   formatLastPerformance,
   type SessionSetDescription,
 } from '../../core/gym/session-format';
+import { suggestedWeightForSet } from '../../core/gym/set-prefill';
 import { useLastPerformance } from '../../hooks/useGymQueries';
 import { CloseIcon } from '../AppIcons';
 
@@ -27,7 +28,10 @@ export interface SessionExerciseCardProps {
   readonly onToggle: () => void;
   readonly onRemove?: () => void;
   readonly trackingTypeControl?: ReactNode;
-  readonly renderSetRow: (description: SessionSetDescription) => ReactNode;
+  readonly renderSetRow: (
+    description: SessionSetDescription,
+    suggestedWeight: number | null,
+  ) => ReactNode;
 }
 
 function loggedSetsLabel(count: number): string {
@@ -48,8 +52,9 @@ export function SessionExerciseCard({
   const panelId = useId();
   const trackingType = exerciseEntry.trackingType;
   const lastPerformanceQuery = useLastPerformance(exerciseEntry.exerciseId);
+  const lastPerformanceSets = lastPerformanceQuery.data?.sets ?? null;
   const lastPerformance = formatLastPerformance(
-    lastPerformanceQuery.data?.sets,
+    lastPerformanceSets,
     lastPerformanceQuery.data?.trackingType,
   );
   const sets = describeSessionSets(exerciseEntry.sets, trackingType);
@@ -150,11 +155,19 @@ export function SessionExerciseCard({
           </Stack>
         ) : null}
         <Stack spacing={1}>
-          {sets.map((description) => (
-            <Fragment key={description.set.id}>
-              {renderSetRow(description)}
-            </Fragment>
-          ))}
+          {sets.map((description) => {
+            const suggestedWeight = suggestedWeightForSet({
+              trackingType,
+              sets: exerciseEntry.sets,
+              targetSetId: description.set.id,
+              lastPerformanceSets,
+            });
+            return (
+              <Fragment key={description.set.id}>
+                {renderSetRow(description, suggestedWeight)}
+              </Fragment>
+            );
+          })}
         </Stack>
       </Box>
     </Card>

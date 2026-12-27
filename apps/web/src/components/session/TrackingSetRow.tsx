@@ -2,8 +2,12 @@
 
 import type { SessionSet, TrackingType } from '@branz/contracts';
 import { Typography } from '@mui/material';
+import { useRef, useState } from 'react';
 import type { SessionSetDescription } from '../../core/gym/session-format';
-import { useBufferedNumber } from '../../hooks/useBufferedNumber';
+import {
+  useBufferedNumber,
+  type BufferedNumberInput,
+} from '../../hooks/useBufferedNumber';
 import {
   parseDurationText,
   parseRepsText,
@@ -16,6 +20,8 @@ interface SetInputsProps {
   readonly label: string;
   readonly set: SessionSet;
   readonly disabled: boolean;
+  readonly suggestedWeight: number | null;
+  readonly onWeightTouched?: () => void;
   readonly onWeightCommit?: (weight: number | null) => Promise<void> | void;
   readonly onRepsCommit?: (reps: number | null) => Promise<void> | void;
   readonly onDurationCommit?: (duration: number | null) => Promise<void> | void;
@@ -26,15 +32,31 @@ function SetInputs({
   label,
   set,
   disabled,
+  suggestedWeight,
+  onWeightTouched,
   onWeightCommit,
   onRepsCommit,
   onDurationCommit,
 }: SetInputsProps) {
   const weight = useBufferedNumber({
-    value: set.weight,
+    value: set.weight ?? suggestedWeight,
     parse: parseWeightText,
     onCommit: onWeightCommit,
   });
+  const weightInput: BufferedNumberInput = {
+    ...weight,
+    onChange: (text) => {
+      if (suggestedWeight === null) {
+        onWeightTouched?.();
+      } else {
+        const parsed = parseWeightText(text);
+        if (parsed.status !== 'valid' || parsed.value !== suggestedWeight) {
+          onWeightTouched?.();
+        }
+      }
+      weight.onChange(text);
+    },
+  };
   const reps = useBufferedNumber({
     value: set.reps,
     parse: parseRepsText,
@@ -83,7 +105,7 @@ function SetInputs({
       <SessionSetValueField
         label={`${label} weight`}
         inputMode="decimal"
-        input={weight}
+        input={weightInput}
         disabled={disabled}
       />
       <Typography variant="body2" aria-hidden sx={{ flexShrink: 0 }}>
@@ -108,8 +130,12 @@ export interface TrackingSetRowProps {
   readonly exerciseName: string;
   readonly inputDisabled: boolean;
   readonly actionsDisabled: boolean;
+  readonly suggestedWeight?: number | null;
   readonly onWeightCommit?: (weight: number | null) => Promise<void> | void;
-  readonly onRepsCommit?: (reps: number | null) => Promise<void> | void;
+  readonly onRepsCommit?: (
+    reps: number | null,
+    weightPrefill?: number | null,
+  ) => Promise<void> | void;
   readonly onDurationCommit?: (duration: number | null) => Promise<void> | void;
   readonly onAddDrop?: () => void;
   readonly onRemove?: () => void;
@@ -121,12 +147,60 @@ export function TrackingSetRow({
   exerciseName,
   inputDisabled,
   actionsDisabled,
+  suggestedWeight,
   onWeightCommit,
   onRepsCommit,
   onDurationCommit,
   onAddDrop,
   onRemove,
 }: TrackingSetRowProps) {
+  const rowKey = `${description.set.id}:${trackingType}`;
+  const [touchedRowKey, setTouchedRowKey] = useState<string | null>(null);
+  const prefillPendingRef = useRef<string | null>(null);
+  const weightTouched = touchedRowKey === rowKey;
+  const markWeightTouched = () => setTouchedRowKey(rowKey);
+  const displayedSuggestion =
+    description.set.weight === null && !weightTouched && suggestedWeight != null
+      ? suggestedWeight
+      : null;
+  const handleWeightCommit = onWeightCommit
+    ? (value: number | null) => {
+        markWeightTouched();
+        return onWeightCommit(value);
+      }
+    : undefined;
+  const handleRepsCommit = onRepsCommit
+    ? (reps: number | null) => {
+        const includePrefill =
+          displayedSuggestion !== null && prefillPendingRef.current !== rowKey;
+        if (includePrefill) {
+          prefillPendingRef.current = rowKey;
+        }
+        let result: Promise<void> | void;
+        try {
+          result = onRepsCommit(
+            reps,
+            includePrefill ? displayedSuggestion : null,
+          );
+        } catch (error: unknown) {
+          if (includePrefill) {
+            prefillPendingRef.current = null;
+          }
+          throw error;
+        }
+        if (!includePrefill || result === undefined) {
+          return result;
+        }
+        return result.then(
+          () => {},
+          (error: unknown) => {
+            prefillPendingRef.current = null;
+            throw error;
+          },
+        );
+      }
+    : undefined;
+
   return (
     <SessionSetRow
       description={description}
@@ -141,8 +215,10 @@ export function TrackingSetRow({
           label={label}
           set={description.set}
           disabled={inputDisabled}
-          onWeightCommit={onWeightCommit}
-          onRepsCommit={onRepsCommit}
+          suggestedWeight={displayedSuggestion}
+          onWeightTouched={markWeightTouched}
+          onWeightCommit={handleWeightCommit}
+          onRepsCommit={handleRepsCommit}
           onDurationCommit={onDurationCommit}
         />
       )}

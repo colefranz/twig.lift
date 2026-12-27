@@ -223,6 +223,30 @@ describe('updateSessionSet', () => {
     assertSessionInvariants(filled, EXERCISE_ID_SET);
   });
 
+  it('applies weight and reps together in one transition', () => {
+    const clock = createClock();
+    const session = startSession(
+      template({ exerciseIds: [EXERCISE_A] }),
+      clock,
+    );
+    const editedId = session.exercises[0]!.sets[0]!.id;
+
+    const filled = updateSessionSet(
+      session,
+      { setId: editedId, weight: 100, reps: 8 },
+      clock,
+    );
+
+    expect(filled.exercises[0]!.sets).toHaveLength(2);
+    expect(filled.exercises[0]!.sets[0]).toMatchObject({
+      id: editedId,
+      weight: 100,
+      reps: 8,
+      parentSetId: null,
+    });
+    assertSessionInvariants(filled, EXERCISE_ID_SET);
+  });
+
   it('never appends when editing an earlier row', () => {
     const clock = createClock();
     const started = startSession(
