@@ -59,6 +59,7 @@ export interface ActiveWorkoutSessionModel {
   readonly confirmRemoveExercise: () => void;
   readonly addExercise: (exercise: ExerciseRecord) => Promise<void>;
   readonly createExercise: (name: string) => Promise<ExerciseRecord>;
+  readonly moveExercise: (sessionExerciseId: string, toIndex: number) => void;
   readonly finish: () => void;
   readonly requestCancel: () => void;
   readonly closeCancel: () => void;
@@ -199,6 +200,20 @@ export function useActiveWorkoutSession({
     runStructural(queue.removeExercise(id), 'Could not remove this exercise.');
   };
 
+  const moveExercise = (sessionExerciseId: string, toIndex: number) => {
+    if (
+      sessionRef.current.exercises.findIndex(
+        (entry) => entry.id === sessionExerciseId,
+      ) === -1
+    ) {
+      return;
+    }
+    runGuardedStructural(
+      () => queue.moveExercise(sessionExerciseId, toIndex),
+      'Could not reorder this exercise.',
+    );
+  };
+
   const addExercise = async (exercise: ExerciseRecord) => {
     if (endingRef.current) {
       setActionError('This workout is ending.');
@@ -263,6 +278,7 @@ export function useActiveWorkoutSession({
     confirmRemoveExercise,
     addExercise,
     createExercise,
+    moveExercise,
     finish,
     requestCancel,
     closeCancel,

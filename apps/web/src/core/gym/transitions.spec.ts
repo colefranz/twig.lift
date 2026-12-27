@@ -10,6 +10,7 @@ import {
   addDropSet,
   addSessionExercise,
   finishSession,
+  moveSessionExercise,
   removeSessionExercise,
   removeSessionSet,
   startSession,
@@ -531,6 +532,53 @@ describe('removeSessionExercise', () => {
     expect(() => removeSessionExercise(removed, entryId, clock)).toThrow(
       GymNotFoundError,
     );
+  });
+});
+
+describe('moveSessionExercise', () => {
+  it('reorders session exercises while preserving entries and sets', () => {
+    const clock = createClock();
+    const started = startSession(
+      template({ exerciseIds: [EXERCISE_A, EXERCISE_B] }),
+      clock,
+    );
+    const withThird = addSessionExercise(
+      started,
+      { exerciseId: 'ex-c' },
+      clock,
+    );
+    const [first, second, third] = withThird.exercises;
+    const movedToTop = moveSessionExercise(withThird, third!.id, 0, clock);
+
+    expect(movedToTop.exercises).toEqual([third, first, second]);
+    expect(movedToTop.updatedAt).not.toBe(withThird.updatedAt);
+    expect(moveSessionExercise(movedToTop, third!.id, 0, clock)).toBe(
+      movedToTop,
+    );
+    assertSessionInvariants(movedToTop, new Set([...EXERCISE_ID_SET, 'ex-c']));
+    expect(
+      moveSessionExercise(movedToTop, first!.id, 2, clock).exercises,
+    ).toEqual([third, second, first]);
+  });
+
+  it('rejects unknown exercises, out-of-range indexes, and completed sessions', () => {
+    const clock = createClock();
+    const started = startSession(template(), clock);
+    const entryId = started.exercises[0]!.id;
+
+    expect(() => moveSessionExercise(started, 'missing', 0, clock)).toThrow(
+      GymNotFoundError,
+    );
+    expect(() => moveSessionExercise(started, entryId, 2, clock)).toThrow(
+      GymValidationError,
+    );
+    expect(() => moveSessionExercise(started, entryId, -1, clock)).toThrow(
+      GymValidationError,
+    );
+    const completed = finishSession(started, clock);
+    expect(() =>
+      moveSessionExercise(completed, completed.exercises[0]!.id, 1, clock),
+    ).toThrow(GymValidationError);
   });
 });
 

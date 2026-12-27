@@ -92,6 +92,7 @@ function ActiveWorkoutSessionContent({ model }: ActiveWorkoutSessionPartProps) {
         expandedIds={model.expandedIds}
         onToggle={model.toggleExpanded}
         structuralDisabled={structuralDisabled}
+        onMove={model.moveExercise}
         onRemove={model.requestRemoveExercise}
         renderTrackingTypeControl={({
           exercise,

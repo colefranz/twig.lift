@@ -180,6 +180,11 @@ function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true });
 }
 
+async function removeExercise(page: Page, name: string): Promise<void> {
+  await button(page, `Actions for ${name}`).click();
+  await page.getByRole('menuitem', { name: 'Remove', exact: true }).click();
+}
+
 function setInput(page: Page, label: string) {
   return page.getByLabel(label);
 }
@@ -226,6 +231,41 @@ async function readSessions(page: Page): Promise<StoredSessionSummary[]> {
       database.close();
     }
   });
+}
+
+async function readStoredTemplateExerciseIds(
+  page: Page,
+  templateId: string,
+): Promise<string[]> {
+  return page.evaluate(async (id) => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('twig-lift-db');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<string[]>((resolve, reject) => {
+        const tx = database.transaction('workoutTemplates', 'readonly');
+        const request = tx.objectStore('workoutTemplates').get(id);
+        request.onsuccess = () => {
+          const template = request.result as
+            { exerciseIds: string[] } | undefined;
+          resolve(template?.exerciseIds ?? []);
+        };
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      database.close();
+    }
+  }, templateId);
+}
+
+function exerciseOrder(page: Page) {
+  return page
+    .getByRole('article')
+    .evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute('aria-label') ?? ''),
+    );
 }
 
 interface MutableStoredSession {
@@ -345,11 +385,26 @@ test('logs sets, auto-appends with focus retained, and persists after reload', a
   await expect(button(page, 'Add drop set to Bench Press set 1')).toBeEnabled();
   await expect(button(page, 'Remove Bench Press set 1')).toBeVisible();
 
+  const completedCheck = article(page, 'Bench Press').getByRole('img', {
+    name: 'At least 3 sets logged',
+  });
+  await expect(completedCheck).toHaveCount(0);
+
   await page.reload();
   await expectActiveHeading(page, 'Push Day');
   await expect(setInput(page, 'Bench Press set 1 weight')).toHaveValue('135');
   await expect(setInput(page, 'Bench Press set 1 reps')).toHaveValue('8');
   await expect(setInput(page, 'Bench Press set 2 weight')).toBeVisible();
+  await expect(completedCheck).toHaveCount(0);
+
+  await setInput(page, 'Bench Press set 2 weight').fill('140');
+  await setInput(page, 'Bench Press set 2 reps').fill('8');
+  await expect(setInput(page, 'Bench Press set 3 weight')).toBeVisible();
+  await expect(completedCheck).toHaveCount(0);
+  await setInput(page, 'Bench Press set 3 weight').fill('145');
+  await setInput(page, 'Bench Press set 3 reps').fill('8');
+  await expect(setInput(page, 'Bench Press set 4 weight')).toBeVisible();
+  await expect(completedCheck).toBeVisible();
 });
 
 test('switches tracking type from the card menu and auto-appends in the new format', async ({
@@ -482,7 +537,7 @@ test('keeps session exercise changes local and preserves them across Back and Re
   );
   await expect(setInput(page, 'Landmine Press set 1 weight')).toBeVisible();
 
-  await button(page, 'Remove Bench Press').click();
+  await removeExercise(page, 'Bench Press');
   const confirmDialog = page.getByRole('dialog');
   await expect(confirmDialog).toBeVisible();
   await expect(
@@ -516,6 +571,49 @@ test('keeps session exercise changes local and preserves them across Back and Re
     'aria-expanded',
     'true',
   );
+});
+
+test('reorders exercises during a session without changing the workout', async ({
+  page,
+}) => {
+  await openActive(page, buildSnapshot());
+  await expectActiveHeading(page, 'Push Day');
+
+  const combobox = page.getByRole('combobox', {
+    name: 'Add exercise to session',
+  });
+  await combobox.fill('Landmine Press');
+  await option(page, 'Landmine Press (new item)').click();
+  await expect(article(page, 'Landmine Press')).toBeVisible();
+  await expect
+    .poll(() => exerciseOrder(page))
+    .toEqual(['Bench Press', 'Squat', 'Landmine Press']);
+
+  await button(page, 'Actions for Landmine Press').click();
+  await page.getByRole('menuitem', { name: 'Move to top' }).click();
+  await expect
+    .poll(() => exerciseOrder(page))
+    .toEqual(['Landmine Press', 'Bench Press', 'Squat']);
+  await button(page, 'Actions for Landmine Press').click();
+  await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
+  await expect(page.getByRole('menuitem', { name: 'Move down' })).toBeEnabled();
+  await page.keyboard.press('Escape');
+
+  await button(page, 'Actions for Squat').click();
+  await page.getByRole('menuitem', { name: 'Move up' }).click();
+  await expect
+    .poll(() => exerciseOrder(page))
+    .toEqual(['Landmine Press', 'Squat', 'Bench Press']);
+
+  await page.reload();
+  await expectActiveHeading(page, 'Push Day');
+  await expect
+    .poll(() => exerciseOrder(page))
+    .toEqual(['Landmine Press', 'Squat', 'Bench Press']);
+  expect(await readStoredTemplateExerciseIds(page, PUSH_TEMPLATE_ID)).toEqual([
+    EXERCISE_BENCH_ID,
+    EXERCISE_SQUAT_ID,
+  ]);
 });
 
 test('finishes the workout, cleans up rows, and shows last performance next time', async ({

@@ -22,6 +22,7 @@ export interface SessionExerciseListProps {
   readonly expandedIds: ReadonlySet<string>;
   readonly onToggle: (sessionExerciseId: string) => void;
   readonly structuralDisabled: boolean;
+  readonly onMove?: (sessionExerciseId: string, toIndex: number) => void;
   readonly onRemove?: (sessionExerciseId: string, exerciseName: string) => void;
   readonly renderTrackingTypeControl?: (
     context: SessionExerciseContext,
@@ -39,6 +40,7 @@ export function SessionExerciseList({
   expandedIds,
   onToggle,
   structuralDisabled,
+  onMove,
   onRemove,
   renderTrackingTypeControl,
   renderSetRow,
@@ -50,7 +52,7 @@ export function SessionExerciseList({
 
   return (
     <>
-      {exercises.map((exerciseEntry) => {
+      {exercises.map((exerciseEntry, index) => {
         const exercise = exerciseById.get(exerciseEntry.exerciseId);
         const exerciseName = exercise?.name ?? 'Unknown exercise';
         const trackingType = exerciseEntry.trackingType;
@@ -65,9 +67,16 @@ export function SessionExerciseList({
             key={exerciseEntry.id}
             exerciseEntry={exerciseEntry}
             exerciseName={exerciseName}
+            index={index}
+            exerciseCount={exercises.length}
             expanded={expandedIds.has(exerciseEntry.id)}
             structuralDisabled={structuralDisabled}
             onToggle={() => onToggle(exerciseEntry.id)}
+            onMove={
+              onMove
+                ? (toIndex) => onMove(exerciseEntry.id, toIndex)
+                : undefined
+            }
             onRemove={
               onRemove
                 ? () => onRemove(exerciseEntry.id, exerciseName)

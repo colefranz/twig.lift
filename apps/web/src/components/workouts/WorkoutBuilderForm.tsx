@@ -16,6 +16,7 @@ import {
   duplicateTemplateName,
   emptyDraft,
   hasExercise,
+  moveExercise,
   normalizeWorkoutName,
   removeExercise,
   workoutNameError,
@@ -92,6 +93,21 @@ export function WorkoutBuilderForm({
   const handleNameChange = (value: string) => {
     setSaveError(null);
     setDraft((previous) => ({ ...previous, name: value }));
+  };
+
+  const handleMoveExercise = (exerciseId: string, toIndex: number) => {
+    const fromIndex = draft.exerciseIds.indexOf(exerciseId);
+    if (fromIndex === -1 || fromIndex === toIndex) {
+      return;
+    }
+    const name =
+      mergedExercises.find((exercise) => exercise.id === exerciseId)?.name ??
+      'Exercise';
+    setDraft((previous) => moveExercise(previous, exerciseId, toIndex));
+    setAnnouncement((previous) => ({
+      id: (previous?.id ?? 0) + 1,
+      message: `Moved ${name} to position ${toIndex + 1}`,
+    }));
   };
 
   const handleRemoveExercise = (exerciseId: string) => {
@@ -251,6 +267,7 @@ export function WorkoutBuilderForm({
           trackingPendingIds={trackingPendingIds}
           onSelectExercise={handleSelectExercise}
           onCreateExercise={handleCreateExercise}
+          onMoveExercise={handleMoveExercise}
           onRemoveExercise={handleRemoveExercise}
           onTrackingTypeChange={changeTrackingType}
         />

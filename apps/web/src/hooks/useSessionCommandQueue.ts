@@ -26,6 +26,10 @@ export interface SessionCommandQueue {
   removeSet(setId: string): Promise<WorkoutSession>;
   addExercise(exerciseId: string): Promise<WorkoutSession>;
   removeExercise(sessionExerciseId: string): Promise<WorkoutSession>;
+  moveExercise(
+    sessionExerciseId: string,
+    toIndex: number,
+  ): Promise<WorkoutSession>;
   finish(): Promise<WorkoutSession>;
   cancel(): Promise<WorkoutSession>;
 }
@@ -160,6 +164,8 @@ export function useSessionCommandQueue(): SessionCommandQueue {
         runActive((gym) => gym.addSessionExercise(exerciseId)),
       removeExercise: (sessionExerciseId) =>
         runActive((gym) => gym.removeSessionExercise(sessionExerciseId)),
+      moveExercise: (sessionExerciseId, toIndex) =>
+        runActive((gym) => gym.moveSessionExercise(sessionExerciseId, toIndex)),
       finish,
       cancel,
     }),

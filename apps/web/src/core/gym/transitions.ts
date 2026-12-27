@@ -9,6 +9,7 @@ import {
   type WorkoutTemplate,
 } from '@branz/contracts';
 import { GymNotFoundError, GymValidationError } from './errors';
+import { moveToIndex } from './ordering';
 
 export interface GymClock {
   nextTimestamp(): string;
@@ -300,6 +301,39 @@ export function removeSessionExercise(
     exercises: session.exercises.filter(
       (entry) => entry.id !== sessionExerciseId,
     ),
+  };
+}
+
+export function moveSessionExercise(
+  session: WorkoutSession,
+  sessionExerciseId: string,
+  toIndex: number,
+  clock: GymClock,
+): WorkoutSession {
+  requireActive(session);
+  const fromIndex = session.exercises.findIndex(
+    (entry) => entry.id === sessionExerciseId,
+  );
+  if (fromIndex === -1) {
+    throw new GymNotFoundError(
+      'Session exercise not found.',
+      'session-exercise',
+    );
+  }
+  if (
+    !Number.isInteger(toIndex) ||
+    toIndex < 0 ||
+    toIndex >= session.exercises.length
+  ) {
+    throw new GymValidationError('Exercise position is out of range.');
+  }
+  if (fromIndex === toIndex) {
+    return session;
+  }
+  return {
+    ...session,
+    updatedAt: clock.nextTimestamp(),
+    exercises: moveToIndex(session.exercises, fromIndex, toIndex),
   };
 }
 

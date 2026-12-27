@@ -26,6 +26,7 @@ export interface BuilderExerciseSectionProps {
   readonly trackingPendingIds: ReadonlySet<string>;
   readonly onSelectExercise: (exercise: ExerciseRecord) => void;
   readonly onCreateExercise: (name: string) => Promise<ExerciseRecord>;
+  readonly onMoveExercise: (exerciseId: string, toIndex: number) => void;
   readonly onRemoveExercise: (exerciseId: string) => void;
   readonly onTrackingTypeChange: (
     exerciseId: string,
@@ -42,6 +43,7 @@ export function BuilderExerciseSection({
   trackingPendingIds,
   onSelectExercise,
   onCreateExercise,
+  onMoveExercise,
   onRemoveExercise,
   onTrackingTypeChange,
 }: BuilderExerciseSectionProps) {
@@ -69,6 +71,7 @@ export function BuilderExerciseSection({
         exerciseIds={exerciseIds}
         highlightedId={highlightedId}
         trackingPendingIds={trackingPendingIds}
+        onMoveExercise={onMoveExercise}
         onRemove={onRemoveExercise}
         onTrackingTypeChange={onTrackingTypeChange}
       />

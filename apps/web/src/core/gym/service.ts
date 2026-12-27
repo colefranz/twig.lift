@@ -101,6 +101,10 @@ export interface GymService {
   removeSessionSet(setId: string): Promise<WorkoutSession>;
   addSessionExercise(exerciseId: string): Promise<WorkoutSession>;
   removeSessionExercise(sessionExerciseId: string): Promise<WorkoutSession>;
+  moveSessionExercise(
+    sessionExerciseId: string,
+    toIndex: number,
+  ): Promise<WorkoutSession>;
   finishSession(): Promise<WorkoutSession>;
   cancelSession(): Promise<WorkoutSession>;
 
@@ -546,6 +550,17 @@ export function createGymService(storage: Storage): GymService {
     async removeSessionExercise(sessionExerciseId) {
       return mutateActiveSession((session) =>
         transitions.removeSessionExercise(session, sessionExerciseId, clock),
+      );
+    },
+
+    async moveSessionExercise(sessionExerciseId, toIndex) {
+      return mutateActiveSession((session) =>
+        transitions.moveSessionExercise(
+          session,
+          sessionExerciseId,
+          toIndex,
+          clock,
+        ),
       );
     },
 
