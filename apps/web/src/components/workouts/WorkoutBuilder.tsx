@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import {
   initialEditTemplateState,
   resolveEditTemplateState,
@@ -11,6 +11,7 @@ import { useStorageState } from '../../lib/storage/storage-context';
 import { ErrorPanel } from '../screen/ErrorPanel';
 import { LoadingState } from '../screen/LoadingState';
 import type { RenderPage } from '../screen/page-model';
+import { exercisesQueryFallback } from './exercises-query-fallback';
 import { WorkoutBuilderForm } from './WorkoutBuilderForm';
 
 export interface WorkoutBuilderProps {
@@ -72,28 +73,6 @@ function WorkoutNotFoundPanel() {
       back={{ href: '/home', label: 'Back to home' }}
     />
   );
-}
-
-function exercisesQueryFallback(
-  query: ReturnType<typeof useExercises>,
-): ReactNode {
-  if (query.isPending) {
-    return <LoadingState label="Loading workout builder" />;
-  }
-
-  if (query.isError && query.data === undefined) {
-    return (
-      <ErrorPanel
-        message="Exercises could not be loaded."
-        onRetry={() => {
-          void query.refetch();
-        }}
-        back={{ href: '/home', label: 'Back to home' }}
-      />
-    );
-  }
-
-  return null;
 }
 
 function CreateWorkoutBuilder({

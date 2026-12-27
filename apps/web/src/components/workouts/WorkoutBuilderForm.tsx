@@ -39,12 +39,14 @@ import { DuplicateWorkoutDialog } from './DuplicateWorkoutDialog';
 
 interface WorkoutBuilderFormProps {
   readonly template: WorkoutTemplate | null;
+  readonly initialDraft?: WorkoutDraft;
   readonly exercises: readonly ExerciseRecord[];
   readonly renderPage: RenderPage;
 }
 
 export function WorkoutBuilderForm({
   template,
+  initialDraft,
   exercises,
   renderPage,
 }: WorkoutBuilderFormProps) {
@@ -56,7 +58,7 @@ export function WorkoutBuilderForm({
   const setExerciseTrackingType = useSetExerciseTrackingType();
   const { mergedExercises, rememberExercise } = useExerciseCatalog(exercises);
   const [draft, setDraft] = useState<WorkoutDraft>(() =>
-    template ? draftFromTemplate(template) : emptyDraft(),
+    initialFormDraft(template, initialDraft),
   );
   const [announcement, setAnnouncement] = useState<BuilderAnnouncement | null>(
     null,
@@ -265,4 +267,20 @@ export function WorkoutBuilderForm({
         />
       ) : null,
   });
+}
+
+function initialFormDraft(
+  template: WorkoutTemplate | null,
+  initialDraft: WorkoutDraft | undefined,
+): WorkoutDraft {
+  if (template) {
+    return draftFromTemplate(template);
+  }
+  if (initialDraft) {
+    return {
+      name: initialDraft.name,
+      exerciseIds: [...initialDraft.exerciseIds],
+    };
+  }
+  return emptyDraft();
 }
