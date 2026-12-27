@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { AppLoadingOverlay } from '../components/AppLoadingOverlay';
 import { PublicLanding } from '../components/PublicLanding';
 import { StorageErrorState } from '../components/StorageErrorState';
+import { pendingSharedWorkoutPath } from '../core/share';
 import { useStorageFailure } from '../hooks/useStorageFailure';
 import { useActiveUser } from '../lib/auth';
 
@@ -15,7 +16,7 @@ export default function LandingPage() {
 
   useEffect(() => {
     if (typeof user === 'string') {
-      router.replace('/home');
+      router.replace(pendingSharedWorkoutPath() ?? '/home');
     }
   }, [user, router]);
 

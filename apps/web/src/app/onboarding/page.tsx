@@ -6,6 +6,7 @@ import { AppLoadingOverlay } from '../../components/AppLoadingOverlay';
 import { OnboardingFlow } from '../../components/onboarding/OnboardingFlow';
 import { StorageErrorState } from '../../components/StorageErrorState';
 import { browserIdentity } from '../../core/identity';
+import { pendingSharedWorkoutPath } from '../../core/share';
 import { useStorageFailure } from '../../hooks/useStorageFailure';
 import { useActiveUser } from '../../lib/auth';
 
@@ -19,14 +20,15 @@ export default function OnboardingPage() {
   const router = useRouter();
   const user = useActiveUser();
   const failure = useStorageFailure();
-  const shouldRedirect =
-    typeof user === 'string' && browserIdentity.isOnboardingComplete();
+  const signedIn = typeof user === 'string';
+  const exitHref = signedIn ? (pendingSharedWorkoutPath() ?? '/home') : '/';
+  const shouldRedirect = signedIn && browserIdentity.isOnboardingComplete();
 
   useEffect(() => {
     if (shouldRedirect) {
-      router.replace('/home');
+      router.replace(exitHref);
     }
-  }, [shouldRedirect, router]);
+  }, [shouldRedirect, exitHref, router]);
 
   if (failure.isError) {
     return (
@@ -46,8 +48,8 @@ export default function OnboardingPage() {
   return (
     <OnboardingFlow
       accountName={user}
-      initialStepId={resolveInitialStep(typeof user === 'string')}
-      exitHref={user ? '/home' : '/'}
+      initialStepId={resolveInitialStep(signedIn)}
+      exitHref={exitHref}
     />
   );
 }

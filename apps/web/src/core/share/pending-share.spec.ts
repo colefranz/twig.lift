@@ -8,7 +8,6 @@ import {
   readPendingShareCode,
   writePendingShareCode,
 } from './pending-share';
-import { sharedWorkoutPath } from './shared-workout';
 
 interface MemoryStore extends KeyValueStore {
   readonly values: Map<string, string>;
@@ -40,6 +39,7 @@ function createMemorySessionStorage(): Storage {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('createPendingShare', () => {
@@ -103,14 +103,26 @@ describe('createPendingShare', () => {
     expect(() => pending.clear()).not.toThrow();
   });
 
-  it('builds the create path from a pending code', () => {
+  it('builds the unprefixed router create path from a pending code', () => {
     const store = createMemoryStore();
     const pending = createPendingShare(store);
 
     expect(pending.path()).toBeNull();
 
-    pending.write('abc');
-    expect(pending.path()).toBe(sharedWorkoutPath('abc'));
+    pending.write('twiglift-workout1.abc');
+    expect(pending.path()).toBe('/create/?share=twiglift-workout1.abc');
+  });
+
+  it('keeps the create path unprefixed when a base path is configured', async () => {
+    vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '/repo');
+    vi.resetModules();
+
+    const { createPendingShare: createPendingShareWithBasePath } =
+      await import('./pending-share');
+    const pending = createPendingShareWithBasePath(createMemoryStore());
+    pending.write('twiglift-workout1.abc');
+
+    expect(pending.path()).toBe('/create/?share=twiglift-workout1.abc');
   });
 });
 
@@ -125,9 +137,11 @@ describe('browser pending share', () => {
   it('uses sessionStorage for the pending share code and path', () => {
     vi.stubGlobal('window', { sessionStorage: createMemorySessionStorage() });
 
-    writePendingShareCode('abc');
-    expect(readPendingShareCode()).toBe('abc');
-    expect(pendingSharedWorkoutPath()).toBe(sharedWorkoutPath('abc'));
+    writePendingShareCode('twiglift-workout1.abc');
+    expect(readPendingShareCode()).toBe('twiglift-workout1.abc');
+    expect(pendingSharedWorkoutPath()).toBe(
+      '/create/?share=twiglift-workout1.abc',
+    );
 
     clearPendingShareCode();
     expect(readPendingShareCode()).toBeNull();

@@ -23,20 +23,27 @@ Install with `npm ci`. The `@branz/contracts` `prepare` script builds its `dist`
 
 ## Routes and data
 
-- `/` shows the landing when signed out and replaces to `/home` when signed in.
-- `/onboarding` runs the install, account, and finish steps (skipping install when standalone and account when already signed in), then replaces to `/home`.
+- `/` shows the landing when signed out and replaces to `/home` (or a pending shared workout route) when signed in.
+- `/onboarding` runs the install, account, and finish steps (install only on non-standalone mobile devices, account only when signed out), then replaces to `/home` or the pending shared workout route.
 - `/home` lists workout templates, starts or resumes a session, and soft-deletes templates.
-- `/create` builds a new workout template.
+- `/create` builds a new workout template; `/create/?share=<code>` opens a shared workout in the builder (`share` is read with `useSearchParams` inside a `Suspense` boundary).
 - `/edit?id=<id>` edits a template; the `id` query parameter is read with `useSearchParams` inside a `Suspense` boundary so the statically exported route can hydrate.
 - `/active` logs the active session: working sets, drops, and exercise changes.
 - `/calendar` shows the completed-session month grid and day session picker.
 - `/calendar/session?id=<id>` shows a completed workout; the `id` query parameter is read with `useSearchParams` inside a `Suspense` boundary.
 - `/account` renames the account, manages backup/restore and transfer codes, shows install guidance, and signs out.
-- Signed-in routes gate on the active identity; signed-out users are redirected to `/`.
+- Signed-in routes gate on the active identity; signed-out users are redirected to `/`, except a valid `/create/?share=<code>` link, which stashes the code and routes through `/onboarding`.
 - IndexedDB database `twig-lift-db` version 1 stores `accounts`, `exercises`, `workoutTemplates`, and `workoutSessions`.
 - Account records live in IndexedDB with a unique `byNameKey` index; exercises also have a unique `byNameKey` index.
 - The built-in exercise catalog is seeded at storage readiness and seeding is idempotent.
 - The active account name is a `localStorage` pointer at `twig-lift.account.v1`; all device keys use the `twig-lift.` namespace (for example `twig-lift.settings.v1` and the onboarding keys).
+
+## Sharing workouts
+
+- A share link has the form `<origin><basePath>/create/?share=<code>`, where `code` is a `twiglift-workout1.` transfer code of the workout name and its exercises (`name` and `trackingType`).
+- The Share action in a workout card's menu copies the link to the clipboard.
+- Opening the link while signed in prefills the builder: existing catalog exercises keep their local tracking type and unseen exercises are created from the shared payload.
+- Opening the link while signed out stashes the code in `sessionStorage` (`twig-lift.pending-shared-workout.v1`) and routes through `/onboarding`; once an account exists the app resumes at the shared create route. Invalid codes show an error without stashing.
 
 ## `@branz/local-first` dependency
 
