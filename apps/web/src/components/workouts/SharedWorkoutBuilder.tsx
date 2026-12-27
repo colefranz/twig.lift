@@ -7,6 +7,7 @@ import {
   decodeSharedWorkout,
   draftFromSharedWorkout,
   mergeExerciseCatalog,
+  readPendingShareCode,
   sharedWorkoutErrorMessage,
 } from '../../core/share';
 import { useFindOrCreateExercises } from '../../hooks/useGymCommands';
@@ -65,6 +66,9 @@ export function SharedWorkoutBuilder({
         workout = await decodeSharedWorkout(code);
       } catch (error) {
         if (!cancelled) {
+          if (readPendingShareCode() === code) {
+            clearPendingShareCode();
+          }
           setOutcome({
             attempt,
             code,

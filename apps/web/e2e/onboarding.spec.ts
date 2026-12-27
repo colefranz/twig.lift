@@ -15,21 +15,11 @@ test('completes onboarding from the landing CTA and opens the app', async ({
   await expect(page).toHaveURL(/\/onboarding\/?$/);
   await expect(
     page.getByRole('heading', {
-      name: 'Keep twig.lift one tap away',
-      level: 1,
-    }),
-  ).toBeVisible();
-  await expect(page.getByText('Step 1 of 3')).toBeVisible();
-
-  await page.getByRole('button', { name: 'Continue in browser' }).click();
-
-  await expect(
-    page.getByRole('heading', {
       name: 'What should we call you?',
       level: 1,
     }),
   ).toBeVisible();
-  await expect(page.getByText('Step 2 of 3')).toBeVisible();
+  await expect(page.getByText('Step 1 of 2')).toBeVisible();
 
   const nameInput = page.getByRole('textbox', { name: 'Name', exact: true });
   const continueButton = page.getByRole('button', {
@@ -45,7 +35,7 @@ test('completes onboarding from the landing CTA and opens the app', async ({
   await expect(
     page.getByRole('heading', { name: "You're all set", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByText('Step 2 of 2')).toBeVisible();
+  await expect(page.getByText('Step 1 of 1')).toBeVisible();
 
   await page.getByRole('button', { name: 'Open app' }).click();
 
@@ -88,7 +78,6 @@ test('completes onboarding from the landing CTA and opens the app', async ({
 
 test('resumes the account step after a reload', async ({ page }) => {
   await page.goto('./onboarding/');
-  await page.getByRole('button', { name: 'Continue in browser' }).click();
 
   await expect(
     page.getByRole('heading', {
@@ -96,7 +85,7 @@ test('resumes the account step after a reload', async ({ page }) => {
       level: 1,
     }),
   ).toBeVisible();
-  await expect(page.getByText('Step 2 of 3')).toBeVisible();
+  await expect(page.getByText('Step 1 of 2')).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate((key) => localStorage.getItem(key), ONBOARDING_SESSION_KEY),
@@ -111,7 +100,7 @@ test('resumes the account step after a reload', async ({ page }) => {
       level: 1,
     }),
   ).toBeVisible();
-  await expect(page.getByText('Step 2 of 3')).toBeVisible();
+  await expect(page.getByText('Step 1 of 2')).toBeVisible();
 });
 
 test('skips the account step when an account already exists', async ({
@@ -120,17 +109,7 @@ test('skips the account step when an account already exists', async ({
   await seedUser(page);
   await page.goto('./onboarding/');
 
-  await expect(page.getByText('Step 1 of 2')).toBeVisible();
-  await expect(
-    page.getByRole('heading', {
-      name: 'Keep twig.lift one tap away',
-      level: 1,
-    }),
-  ).toBeVisible();
-
-  await page.getByRole('button', { name: 'Continue in browser' }).click();
-
-  await expect(page.getByText('Step 2 of 2')).toBeVisible();
+  await expect(page.getByText('Step 1 of 1')).toBeVisible();
   await expect(
     page.getByRole('heading', { name: "You're all set", level: 1 }),
   ).toBeVisible();
@@ -167,11 +146,11 @@ test('restarts for a stale finish session without an account', async ({
 
   await expect(
     page.getByRole('heading', {
-      name: 'Keep twig.lift one tap away',
+      name: 'What should we call you?',
       level: 1,
     }),
   ).toBeVisible();
-  await expect(page.getByText('Step 1 of 3')).toBeVisible();
+  await expect(page.getByText('Step 1 of 2')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open app' })).toHaveCount(0);
 });
 
@@ -181,9 +160,7 @@ test('recovers to the account step after a cross-tab sign-out', async ({
   await seedUser(page);
   await page.goto('./onboarding/');
 
-  await expect(page.getByText('Step 1 of 2')).toBeVisible();
-  await page.getByRole('button', { name: 'Continue in browser' }).click();
-  await expect(page.getByText('Step 2 of 2')).toBeVisible();
+  await expect(page.getByText('Step 1 of 1')).toBeVisible();
   await expect(
     page.getByRole('heading', { name: "You're all set", level: 1 }),
   ).toBeVisible();
@@ -199,5 +176,5 @@ test('recovers to the account step after a cross-tab sign-out', async ({
       level: 1,
     }),
   ).toBeVisible();
-  await expect(page.getByText('Step 2 of 3')).toBeVisible();
+  await expect(page.getByText('Step 1 of 2')).toBeVisible();
 });

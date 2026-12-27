@@ -7,6 +7,8 @@ import { sharedWorkoutPath } from './shared-workout';
 
 export const PENDING_SHARED_WORKOUT_KEY = 'twig-lift.pending-shared-workout.v1';
 
+const ROUTER_RELATIVE_BASE_PATH = '';
+
 export interface PendingShare {
   read(): string | null;
   write(code: string): void;
@@ -47,7 +49,7 @@ export function createPendingShare(store: KeyValueStore): PendingShare {
 
   function path(): string | null {
     const code = read();
-    return code ? sharedWorkoutPath(code) : null;
+    return code ? sharedWorkoutPath(code, ROUTER_RELATIVE_BASE_PATH) : null;
   }
 
   return { read, write, clear, path };
