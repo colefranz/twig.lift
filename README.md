@@ -29,6 +29,8 @@ Install with `npm ci`. The `@branz/contracts` `prepare` script builds its `dist`
 - `/create` builds a new workout template.
 - `/edit?id=<id>` edits a template; the `id` query parameter is read with `useSearchParams` inside a `Suspense` boundary so the statically exported route can hydrate.
 - `/active` logs the active session: working sets, drops, and exercise changes.
+- `/calendar` shows the completed-session month grid and day session picker.
+- `/calendar/session?id=<id>` shows a completed workout; the `id` query parameter is read with `useSearchParams` inside a `Suspense` boundary.
 - `/account` renames the account, manages backup/restore and transfer codes, shows install guidance, and signs out.
 - Signed-in routes gate on the active identity; signed-out users are redirected to `/`.
 - IndexedDB database `twig-lift-db` version 1 stores `accounts`, `exercises`, `workoutTemplates`, and `workoutSessions`.
