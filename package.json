@@ -10,7 +10,12 @@
     "test": "npm run build -w @branz/contracts && npm run test -w @branz/contracts && npm run test -w web",
     "test:e2e": "npm run test:e2e -w web",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "format:changed": "git diff --name-only --diff-filter=ACMR -z HEAD | xargs -0 -r prettier --write --ignore-unknown --no-error-on-unmatched-pattern && git ls-files -z --others --exclude-standard | xargs -0 -r prettier --write --ignore-unknown --no-error-on-unmatched-pattern",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*": "prettier --write --ignore-unknown"
   },
   "workspaces": [
     "apps/*",
@@ -19,6 +24,8 @@
   "devDependencies": {
     "concurrently": "^10.0.7",
     "prettier": "^3.10.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.2"
   }
 }
