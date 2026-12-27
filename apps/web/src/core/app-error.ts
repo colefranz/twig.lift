@@ -5,6 +5,8 @@ export const APP_ERROR_CODES = {
   invalidSnapshot: 'invalid-snapshot',
   emptyTransferCode: 'empty-transfer-code',
   invalidTransferCode: 'invalid-transfer-code',
+  emptySharedWorkout: 'empty-shared-workout',
+  invalidSharedWorkout: 'invalid-shared-workout',
   clipboardRead: 'clipboard-read',
   clipboardWrite: 'clipboard-write',
   clipboardEmpty: 'clipboard-empty',
