@@ -61,12 +61,7 @@ export function BuilderExerciseSection({
             },
           }}
         >
-          <Chip
-            label={exerciseIds.length}
-            size="small"
-            color="primary"
-            variant="outlined"
-          />
+          <Chip label={exerciseIds.length} size="small" variant="outlined" />
         </Box>
       </Stack>
       <BuilderExerciseList

@@ -152,7 +152,11 @@ export function OnboardingFlow({
               direction="row"
               sx={{ alignItems: 'center', justifyContent: 'space-between' }}
             >
-              <Typography component="p" variant="h6" sx={{ fontWeight: 700 }}>
+              <Typography
+                component="p"
+                variant="h6"
+                sx={{ fontWeight: 700, color: 'primary.main' }}
+              >
                 twig.lift
               </Typography>
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -162,6 +166,7 @@ export function OnboardingFlow({
                 {clampedIndex === 0 && currentStep.id !== 'finish' && (
                   <IconButton
                     aria-label="Exit onboarding"
+                    color="secondary"
                     onClick={exit}
                     sx={{ width: 44, height: 44 }}
                   >
@@ -174,6 +179,7 @@ export function OnboardingFlow({
             </Stack>
             <LinearProgress
               variant="determinate"
+              color="secondary"
               value={progress}
               aria-label="Onboarding progress"
               aria-valuetext={`Step ${clampedIndex + 1} of ${steps.length}: ${currentStep.title}`}

@@ -4,12 +4,7 @@ import type { ElementType } from 'react';
 import type { WorkoutSession } from '@branz/contracts';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import {
-  alpha,
-  styled,
-  type CSSObject,
-  type Theme,
-} from '@mui/material/styles';
+import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import Link from 'next/link';
 import {
   formatMonthLabel,
@@ -86,23 +81,14 @@ function tileRootStyles({
   selected,
 }: TileStateProps & { readonly theme: Theme }): CSSObject {
   const primary = theme.palette.primary.main;
+  const secondary = theme.palette.secondary.main;
   const borderWidth = isToday || selected ? 2 : 1;
-  const borderColor =
-    selected || isToday
-      ? primary
-      : hasSessions
-        ? alpha(primary, multi ? 0.55 : 0.4)
-        : theme.palette.divider;
-  const backgroundColor = isToday
-    ? alpha(primary, hasSessions ? 0.24 : 0.18)
-    : hasSessions
-      ? alpha(primary, multi ? 0.16 : 0.12)
-      : theme.palette.background.paper;
-  const boxShadow = selected
-    ? `0 0 0 2px ${alpha(primary, 0.32)}`
+  const borderColor = selected
+    ? secondary
     : isToday
-      ? `0 0 0 2px ${alpha(primary, 0.18)}`
-      : 'none';
+      ? primary
+      : theme.palette.divider;
+  const backgroundColor = theme.palette.background.paper;
   const indicatorRows = multi ? MAX_INDICATORS : 1;
   const paddingBottom = hasSessions
     ? INDICATOR_BOTTOM +
@@ -127,22 +113,19 @@ function tileRootStyles({
     border: `${borderWidth}px solid ${borderColor}`,
     backgroundColor,
     color:
-      hasSessions || isToday
+      hasSessions || isToday || selected
         ? theme.palette.text.primary
         : theme.palette.text.secondary,
-    boxShadow,
     textDecoration: 'none',
     userSelect: 'none',
-    transition:
-      'background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease',
+    transition: 'border-color 0.15s ease',
     '&.MuiButtonBase-root': {
       cursor: 'pointer',
       '&:hover': {
-        backgroundColor: alpha(primary, 0.18),
-        borderColor: alpha(primary, 0.6),
+        borderColor: secondary,
       },
       '&.Mui-focusVisible': {
-        outline: `2px solid ${primary}`,
+        outline: `2px solid ${secondary}`,
         outlineOffset: 2,
       },
     },
@@ -181,15 +164,11 @@ const Indicators = styled('span')(({ theme }) => ({
   pointerEvents: 'none',
 }));
 
-const Indicator = styled('span', {
-  shouldForwardProp: shouldForwardTileProp,
-})<{ readonly isToday: boolean }>(({ theme, isToday }) => ({
+const Indicator = styled('span')(({ theme }) => ({
   width: theme.spacing(2.5),
   height: theme.spacing(INDICATOR_HEIGHT),
   borderRadius: theme.shape.borderRadius,
-  backgroundColor: isToday
-    ? theme.palette.primary.light
-    : theme.palette.primary.main,
+  backgroundColor: theme.palette.primary.main,
 }));
 
 export interface CalendarMonthGridProps {
@@ -222,7 +201,7 @@ function DayTileContent({
           {Array.from(
             { length: Math.min(sessionCount, MAX_INDICATORS) },
             (_, index) => (
-              <Indicator key={index} isToday={isToday} />
+              <Indicator key={index} />
             ),
           )}
         </Indicators>

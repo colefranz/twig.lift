@@ -115,9 +115,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               href={activeUser ? '/home' : '/'}
               sx={{
                 alignItems: 'center',
-                color: 'inherit',
+                color: 'primary.main',
                 textDecoration: 'none',
-                '&:hover': { color: 'primary.main' },
+                '&:hover': { color: 'primary.light' },
               }}
             >
               <Typography variant="h6" sx={{ fontWeight: 700 }}>
@@ -158,7 +158,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <Chip
                   avatar={
-                    <Avatar sx={{ textTransform: 'uppercase' }}>
+                    <Avatar
+                      sx={{
+                        textTransform: 'uppercase',
+                        bgcolor: 'secondary.main',
+                        color: 'background.default',
+                      }}
+                    >
                       {activeUser.charAt(0)}
                     </Avatar>
                   }

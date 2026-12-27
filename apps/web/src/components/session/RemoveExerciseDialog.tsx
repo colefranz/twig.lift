@@ -45,7 +45,7 @@ export function RemoveExerciseDialog({
         </DialogContentText>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onCancel} disabled={disabled}>
+        <Button color="secondary" onClick={onCancel} disabled={disabled}>
           Cancel
         </Button>
         <Button

@@ -28,7 +28,7 @@ export function InstallButton() {
     <>
       {canPrompt ? (
         <Button
-          color="inherit"
+          color="primary"
           size="medium"
           aria-label="Install app"
           sx={TOUCH_TARGET_SX}
@@ -38,7 +38,7 @@ export function InstallButton() {
         </Button>
       ) : (
         <Button
-          color="inherit"
+          color="secondary"
           size="medium"
           aria-label="How to install app"
           sx={TOUCH_TARGET_SX}
@@ -60,7 +60,11 @@ export function InstallButton() {
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setIosHintOpen(false)} sx={TOUCH_TARGET_SX}>
+          <Button
+            color="secondary"
+            onClick={() => setIosHintOpen(false)}
+            sx={TOUCH_TARGET_SX}
+          >
             Close
           </Button>
         </DialogActions>

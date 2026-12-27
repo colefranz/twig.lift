@@ -47,6 +47,7 @@ export function DataBackupSection({
             </Button>
             <Button
               variant="outlined"
+              color="secondary"
               onClick={() => fileInputRef.current?.click()}
               disabled={busy}
             >

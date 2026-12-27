@@ -53,6 +53,7 @@ export function OnboardingActions({
       {stepIndex > 0 && !hideBack ? (
         <Button
           type="button"
+          color="secondary"
           disabled={primaryPending || backPending}
           onClick={onBack ?? back}
         >

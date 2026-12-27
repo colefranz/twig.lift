@@ -130,7 +130,7 @@ function AccountContent() {
             <Stack spacing={1.5}>
               <Typography variant="subtitle1">Sign out</Typography>
               <Stack direction="row" sx={{ justifyContent: 'flex-end' }}>
-                <Button variant="outlined" onClick={signOut}>
+                <Button variant="outlined" color="secondary" onClick={signOut}>
                   Sign out
                 </Button>
               </Stack>

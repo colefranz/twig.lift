@@ -51,9 +51,9 @@ export function TrackingTypeControl({
         <IconButton
           type="button"
           size="small"
-          color="inherit"
+          color="secondary"
           {...triggerProps}
-          sx={{ minWidth: 44, minHeight: 44, color: 'text.secondary' }}
+          sx={{ minWidth: 44, minHeight: 44 }}
         >
           <MoreIcon fontSize="small" />
         </IconButton>
@@ -61,7 +61,7 @@ export function TrackingTypeControl({
         <Button
           type="button"
           size="small"
-          color="inherit"
+          color="secondary"
           variant="text"
           {...triggerProps}
           endIcon={<span aria-hidden>▾</span>}
@@ -71,7 +71,6 @@ export function TrackingTypeControl({
             py: 0.25,
             whiteSpace: 'nowrap',
             fontSize: '0.78rem',
-            color: 'text.secondary',
           }}
         >
           {current.label}

@@ -2,23 +2,21 @@
 
 import type { ExerciseRecord, TrackingType } from '@branz/contracts';
 import { Box, IconButton, Stack, Typography } from '@mui/material';
-import { keyframes } from '@mui/material/styles';
+import { keyframes, type Theme } from '@mui/material/styles';
 import { useMemo } from 'react';
 import { CloseIcon } from '../AppIcons';
 import { TrackingTypeControl } from '../session/TrackingTypeControl';
 
-const rowIn = keyframes`
+const rowIn = (theme: Theme) => keyframes`
   from {
     opacity: 0;
     transform: translateY(-6px);
-    background-color: #33443a;
-    border-color: rgba(107, 158, 120, 0.85);
+    border-color: ${theme.palette.primary.main};
   }
   to {
     opacity: 1;
     transform: translateY(0);
-    background-color: #1c1a17;
-    border-color: #2e2a24;
+    border-color: ${theme.palette.divider};
   }
 `;
 
@@ -50,7 +48,7 @@ function BuilderExerciseRow({
     <Box component="li">
       <Stack
         direction="row"
-        sx={{
+        sx={(theme) => ({
           alignItems: 'center',
           gap: 1.5,
           px: 1.5,
@@ -59,11 +57,11 @@ function BuilderExerciseRow({
           border: 1,
           borderColor: 'divider',
           backgroundColor: 'background.paper',
-          animation: highlighted ? `${rowIn} 600ms ease-out` : 'none',
+          animation: highlighted ? `${rowIn(theme)} 600ms ease-out` : 'none',
           '@media (prefers-reduced-motion: reduce)': {
             animation: 'none',
           },
-        }}
+        })}
       >
         <Stack sx={{ flexGrow: 1, minWidth: 0 }}>
           <Typography variant="body1">

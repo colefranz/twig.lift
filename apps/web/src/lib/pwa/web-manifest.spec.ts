@@ -12,8 +12,8 @@ describe('buildWebManifest', () => {
       start_url: '/',
       scope: '/',
       display: 'standalone',
-      background_color: '#12110F',
-      theme_color: '#12110F',
+      background_color: '#111011',
+      theme_color: '#111011',
     });
     expect(buildWebManifest('').icons).toEqual([
       {

@@ -57,8 +57,12 @@ export function StartConflictDialog({
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
-        <Button onClick={onResume}>Resume</Button>
+        <Button color="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button color="primary" variant="outlined" onClick={onResume}>
+          Resume
+        </Button>
         <Button variant="contained" onClick={onDiscard} disabled={pending}>
           Discard and start
         </Button>
