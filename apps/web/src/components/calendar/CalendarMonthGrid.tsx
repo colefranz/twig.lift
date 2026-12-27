@@ -4,7 +4,12 @@ import type { ElementType } from 'react';
 import type { WorkoutSession } from '@branz/contracts';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import { alpha, styled, type CSSObject, type Theme } from '@mui/material/styles';
+import {
+  alpha,
+  styled,
+  type CSSObject,
+  type Theme,
+} from '@mui/material/styles';
 import Link from 'next/link';
 import {
   formatMonthLabel,
