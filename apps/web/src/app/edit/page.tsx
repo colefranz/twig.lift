@@ -5,9 +5,8 @@ import { Suspense } from 'react';
 import { AppLoadingOverlay } from '../../components/AppLoadingOverlay';
 import { BackLink } from '../../components/screen/BackLink';
 import { PageShell } from '../../components/screen/PageShell';
-import { StorageErrorState } from '../../components/StorageErrorState';
+import { RequireUser } from '../../components/screen/RequireUser';
 import { WorkoutBuilder } from '../../components/workouts/WorkoutBuilder';
-import { useRequireUser } from '../../hooks/useRequireUser';
 
 function EditWorkoutContent() {
   const searchParams = useSearchParams();
@@ -29,26 +28,11 @@ function EditWorkoutContent() {
 }
 
 export default function EditPage() {
-  const { user, isLoading, isError, errorMessage, retry } = useRequireUser();
-
-  if (isError) {
-    return (
-      <StorageErrorState
-        message={
-          errorMessage ?? 'Local storage is not available in this browser.'
-        }
-        onRetry={retry}
-      />
-    );
-  }
-
-  if (isLoading || typeof user !== 'string') {
-    return <AppLoadingOverlay />;
-  }
-
   return (
-    <Suspense fallback={<AppLoadingOverlay />}>
-      <EditWorkoutContent />
-    </Suspense>
+    <RequireUser>
+      <Suspense fallback={<AppLoadingOverlay />}>
+        <EditWorkoutContent />
+      </Suspense>
+    </RequireUser>
   );
 }

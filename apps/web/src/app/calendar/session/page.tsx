@@ -3,11 +3,10 @@
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { AppLoadingOverlay } from '../../../components/AppLoadingOverlay';
+import { CompletedSessionView } from '../../../components/calendar/CompletedSessionView';
 import { BackLink } from '../../../components/screen/BackLink';
 import { PageShell } from '../../../components/screen/PageShell';
-import { StorageErrorState } from '../../../components/StorageErrorState';
-import { CompletedSessionView } from '../../../components/calendar/CompletedSessionView';
-import { useRequireUser } from '../../../hooks/useRequireUser';
+import { RequireUser } from '../../../components/screen/RequireUser';
 
 function CompletedSessionContent() {
   const searchParams = useSearchParams();
@@ -30,26 +29,11 @@ function CompletedSessionContent() {
 }
 
 export default function CompletedSessionPage() {
-  const { user, isLoading, isError, errorMessage, retry } = useRequireUser();
-
-  if (isError) {
-    return (
-      <StorageErrorState
-        message={
-          errorMessage ?? 'Local storage is not available in this browser.'
-        }
-        onRetry={retry}
-      />
-    );
-  }
-
-  if (isLoading || typeof user !== 'string') {
-    return <AppLoadingOverlay />;
-  }
-
   return (
-    <Suspense fallback={<AppLoadingOverlay />}>
-      <CompletedSessionContent />
-    </Suspense>
+    <RequireUser>
+      <Suspense fallback={<AppLoadingOverlay />}>
+        <CompletedSessionContent />
+      </Suspense>
+    </RequireUser>
   );
 }

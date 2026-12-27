@@ -15,16 +15,14 @@ import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { AppLoadingOverlay } from '../../components/AppLoadingOverlay';
 import { BackupRestorePanel } from '../../components/BackupRestorePanel';
-import { StorageErrorState } from '../../components/StorageErrorState';
 import { InstallGuidance } from '../../components/onboarding/InstallGuidance';
-import { useRequireUser } from '../../hooks/useRequireUser';
+import { RequireUser } from '../../components/screen/RequireUser';
 import { useSignOut } from '../../hooks/useSignOut';
 import { activateAccount, useActiveAccount } from '../../lib/auth';
 import { useIsStandalone } from '../../lib/pwa/standalone';
 import { useStorageState } from '../../lib/storage/storage-context';
 
-export default function AccountPage() {
-  const { user, isLoading, isError, errorMessage, retry } = useRequireUser();
+function AccountContent() {
   const activeAccount = useActiveAccount();
   const storageState = useStorageState();
   const accounts =
@@ -49,18 +47,7 @@ export default function AccountPage() {
     },
   });
 
-  if (isError) {
-    return (
-      <StorageErrorState
-        message={
-          errorMessage ?? 'Local storage is not available in this browser.'
-        }
-        onRetry={retry}
-      />
-    );
-  }
-
-  if (isLoading || typeof user !== 'string' || !activeAccount) {
+  if (!activeAccount) {
     return <AppLoadingOverlay />;
   }
 
@@ -152,5 +139,13 @@ export default function AccountPage() {
         </Card>
       </Stack>
     </Container>
+  );
+}
+
+export default function AccountPage() {
+  return (
+    <RequireUser>
+      <AccountContent />
+    </RequireUser>
   );
 }

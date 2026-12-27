@@ -2,6 +2,7 @@
 
 import type { ExerciseRecord, WorkoutSession } from '@branz/contracts';
 import { Stack, Typography } from '@mui/material';
+import type { ReactNode } from 'react';
 import { useCompletedSessions, useExercises } from '../../hooks/useGymQueries';
 import { formatSessionDate } from '../../lib/format-date';
 import { useStorageState } from '../../lib/storage/storage-context';
@@ -51,6 +52,10 @@ function SessionDetail({ session, exercises, renderPage }: SessionDetailProps) {
   });
 }
 
+function renderStatus(renderPage: RenderPage, content: ReactNode): ReactNode {
+  return renderPage({ title: 'Workout', content });
+}
+
 export interface CompletedSessionViewProps {
   readonly sessionId: string;
   readonly renderPage: RenderPage;
@@ -65,55 +70,45 @@ export function CompletedSessionView({
   const exercisesQuery = useExercises();
 
   if (storageState.status === 'loading') {
-    return renderPage({
-      title: 'Workout',
-      content: <LoadingState label="Loading workout" />,
-    });
+    return renderStatus(renderPage, <LoadingState label="Loading workout" />);
   }
 
   if (storageState.status === 'error') {
-    return renderPage({
-      title: 'Workout',
-      content: <ErrorPanel message={storageState.message} />,
-    });
+    return renderStatus(
+      renderPage,
+      <ErrorPanel message={storageState.message} />,
+    );
   }
 
   if (sessionsQuery.isPending || exercisesQuery.isPending) {
-    return renderPage({
-      title: 'Workout',
-      content: <LoadingState label="Loading workout" />,
-    });
+    return renderStatus(renderPage, <LoadingState label="Loading workout" />);
   }
 
   if (sessionsQuery.isError || exercisesQuery.isError) {
-    return renderPage({
-      title: 'Workout',
-      content: (
-        <ErrorPanel
-          message="Workout could not be loaded."
-          onRetry={() => {
-            void sessionsQuery.refetch();
-            void exercisesQuery.refetch();
-          }}
-        />
-      ),
-    });
+    return renderStatus(
+      renderPage,
+      <ErrorPanel
+        message="Workout could not be loaded."
+        onRetry={() => {
+          void sessionsQuery.refetch();
+          void exercisesQuery.refetch();
+        }}
+      />,
+    );
   }
 
   const session =
     sessionsQuery.data?.find((candidate) => candidate.id === sessionId) ?? null;
 
   if (!session) {
-    return renderPage({
-      title: 'Workout',
-      content: (
-        <ErrorPanel
-          severity="warning"
-          message="Workout not found."
-          back={{ href: '/calendar', label: 'Back to calendar' }}
-        />
-      ),
-    });
+    return renderStatus(
+      renderPage,
+      <ErrorPanel
+        severity="warning"
+        message="Workout not found."
+        back={{ href: '/calendar', label: 'Back to calendar' }}
+      />,
+    );
   }
 
   return (
