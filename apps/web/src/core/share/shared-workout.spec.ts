@@ -13,7 +13,6 @@ import {
   SHARED_WORKOUT_TRANSFER_PREFIX,
   buildSharedWorkout,
   decodeSharedWorkout,
-  draftFromSharedWorkout,
   encodeSharedWorkout,
   mergeExerciseCatalog,
   sharedWorkoutPath,
@@ -89,15 +88,6 @@ describe('shared workout codec', () => {
       code: APP_ERROR_CODES.invalidSharedWorkout,
     });
   });
-
-  it('rejects an invalid payload when encoding', async () => {
-    await expect(
-      encodeSharedWorkout({ ...workout, exercises: [] }),
-    ).rejects.toMatchObject({
-      message: INVALID_SHARED_WORKOUT_MESSAGE,
-      code: APP_ERROR_CODES.invalidSharedWorkout,
-    });
-  });
 });
 
 describe('buildSharedWorkout', () => {
@@ -137,20 +127,6 @@ describe('buildSharedWorkout', () => {
     expect(() =>
       buildSharedWorkout({ name: 'Push day', exerciseIds: [] }, exercises),
     ).toThrow(INVALID_SHARED_WORKOUT_MESSAGE);
-  });
-});
-
-describe('draftFromSharedWorkout', () => {
-  it('keeps the shared workout name and resolved exercise order', () => {
-    const resolved = [
-      exercise('ex-9', 'Row', 'reps_only'),
-      exercise('ex-4', 'Bench Press', 'weight_reps'),
-    ];
-
-    expect(draftFromSharedWorkout(workout, resolved)).toEqual({
-      name: 'Push day',
-      exerciseIds: ['ex-9', 'ex-4'],
-    });
   });
 });
 

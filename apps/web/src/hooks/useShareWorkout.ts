@@ -2,12 +2,9 @@
 
 import type { ExerciseRecord, WorkoutTemplate } from '@branz/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppError } from '../core/app-error';
 import {
   SHARE_LINK_COPY_ERROR,
-  SHARE_LINK_NOT_READY_ERROR,
   SHARE_LINK_SUCCESS_NOTICE,
-  SHARE_LINK_WRITE_ERROR,
   prepareSharedWorkoutLinks,
   type PreparedShareLink,
 } from '../core/share';
@@ -28,7 +25,6 @@ export interface UseShareWorkoutResult {
   readonly canShare: (templateId: string) => boolean;
   readonly share: (template: WorkoutTemplate) => void;
   readonly dismissNotice: () => void;
-  readonly clearNotice: () => void;
 }
 
 interface PreparedLinks {
@@ -39,7 +35,7 @@ interface PreparedLinks {
 
 const shareClipboard = createClipboardWriter({
   unavailable: CLIPBOARD_UNAVAILABLE_ERROR,
-  writeError: SHARE_LINK_WRITE_ERROR,
+  writeError: SHARE_LINK_COPY_ERROR,
 });
 
 export function useShareWorkout(
@@ -49,8 +45,8 @@ export function useShareWorkout(
   const [prepared, setPrepared] = useState<PreparedLinks | null>(null);
   const [isSharing, setIsSharing] = useState(false);
   const [notice, setNotice] = useState<ShareNotice | null>(null);
-  const noticeEpoch = useRef(0);
   const noticeSequence = useRef(0);
+  const mounted = useRef(true);
   const sharing = useRef(false);
 
   useEffect(() => {
@@ -73,12 +69,12 @@ export function useShareWorkout(
     };
   }, [templates, exercises]);
 
-  useEffect(
-    () => () => {
-      noticeEpoch.current += 1;
-    },
-    [],
-  );
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const activeLinks =
     prepared &&
@@ -99,11 +95,6 @@ export function useShareWorkout(
     setNotice(null);
   }, []);
 
-  const clearNotice = useCallback(() => {
-    noticeEpoch.current += 1;
-    setNotice(null);
-  }, []);
-
   const canShare = useCallback(
     (templateId: string) => activeLinks?.has(templateId) ?? false,
     [activeLinks],
@@ -116,7 +107,6 @@ export function useShareWorkout(
       }
       const entry = activeLinks?.get(template.id);
       if (!entry) {
-        setNotice(createNotice('error', SHARE_LINK_NOT_READY_ERROR));
         return;
       }
       if (entry.status === 'error') {
@@ -126,29 +116,25 @@ export function useShareWorkout(
       sharing.current = true;
       setIsSharing(true);
       setNotice(null);
-      const currentEpoch = noticeEpoch.current;
       void shareClipboard
         .writeText(entry.url)
         .then(() => {
-          if (noticeEpoch.current !== currentEpoch) {
+          if (!mounted.current) {
             return;
           }
           setNotice(createNotice('success', SHARE_LINK_SUCCESS_NOTICE));
         })
-        .catch((error: unknown) => {
-          if (noticeEpoch.current !== currentEpoch) {
+        .catch(() => {
+          if (!mounted.current) {
             return;
           }
-          setNotice(
-            createNotice(
-              'error',
-              error instanceof AppError ? error.message : SHARE_LINK_COPY_ERROR,
-            ),
-          );
+          setNotice(createNotice('error', SHARE_LINK_COPY_ERROR));
         })
         .finally(() => {
           sharing.current = false;
-          setIsSharing(false);
+          if (mounted.current) {
+            setIsSharing(false);
+          }
         });
     },
     [activeLinks, createNotice],
@@ -160,6 +146,5 @@ export function useShareWorkout(
     canShare,
     share,
     dismissNotice,
-    clearNotice,
   };
 }

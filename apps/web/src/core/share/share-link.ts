@@ -1,6 +1,5 @@
 import type { ExerciseRecord, WorkoutTemplate } from '@branz/contracts';
 import { AppError } from '../app-error';
-import type { ClipboardWriter } from '../transports';
 import {
   buildSharedWorkout,
   encodeSharedWorkout,
@@ -14,23 +13,12 @@ export const SHARE_LINK_SUCCESS_NOTICE =
 export const SHARE_LINK_COPY_ERROR =
   'The workout link could not be copied. Please try again.';
 
-export const SHARE_LINK_WRITE_ERROR =
-  'Couldn’t copy the workout link. Allow clipboard access and try again.';
-
 export const SHARE_LINK_PREPARE_ERROR =
   'The workout link could not be prepared. Please try again.';
-
-export const SHARE_LINK_NOT_READY_ERROR =
-  'This workout isn’t ready to share yet. Try again in a moment.';
 
 export type PreparedShareLink =
   | { readonly status: 'ready'; readonly url: string }
   | { readonly status: 'error'; readonly message: string };
-
-export type PreparedTemplate = Pick<
-  WorkoutTemplate,
-  'id' | 'name' | 'exerciseIds'
->;
 
 export async function createSharedWorkoutLink(
   template: ShareableWorkout,
@@ -44,24 +32,8 @@ export async function createSharedWorkoutLink(
   return sharedWorkoutUrl(code, origin, basePath);
 }
 
-export async function copySharedWorkoutLink(
-  template: ShareableWorkout,
-  exercises: readonly ExerciseRecord[],
-  origin: string,
-  clipboard: ClipboardWriter,
-  basePath?: string,
-): Promise<void> {
-  const link = await createSharedWorkoutLink(
-    template,
-    exercises,
-    origin,
-    basePath,
-  );
-  await clipboard.writeText(link);
-}
-
 export async function prepareSharedWorkoutLinks(
-  templates: readonly PreparedTemplate[],
+  templates: readonly WorkoutTemplate[],
   exercises: readonly ExerciseRecord[],
   origin: string,
   basePath?: string,
