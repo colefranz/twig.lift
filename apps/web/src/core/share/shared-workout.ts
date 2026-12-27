@@ -8,6 +8,7 @@ import {
 import { createTransferCodec, isBackupError } from '@branz/local-first/backup';
 import { withBasePath } from '../../lib/base-path';
 import { APP_ERROR_CODES, AppError } from '../app-error';
+import type { WorkoutDraft } from '../gym/template-draft';
 
 export const SHARED_WORKOUT_TRANSFER_PREFIX = 'twiglift-workout1.';
 
@@ -68,6 +69,12 @@ export async function decodeSharedWorkout(raw: string): Promise<SharedWorkout> {
   return parsed.data;
 }
 
+export function sharedWorkoutErrorMessage(error: unknown): string {
+  return error instanceof AppError
+    ? error.message
+    : INVALID_SHARED_WORKOUT_MESSAGE;
+}
+
 export function buildSharedWorkout(
   template: ShareableWorkout,
   exercises: readonly ExerciseRecord[],
@@ -95,6 +102,32 @@ export function buildSharedWorkout(
     throw invalidSharedWorkoutError();
   }
   return parsed.data;
+}
+
+export function draftFromSharedWorkout(
+  workout: Pick<SharedWorkout, 'name'>,
+  resolved: readonly ExerciseRecord[],
+): WorkoutDraft {
+  return {
+    name: workout.name,
+    exerciseIds: resolved.map((exercise) => exercise.id),
+  };
+}
+
+export function mergeExerciseCatalog(
+  catalog: readonly ExerciseRecord[],
+  resolved: readonly ExerciseRecord[],
+): ExerciseRecord[] {
+  const seen = new Set(catalog.map((exercise) => exercise.id));
+  const merged = [...catalog];
+  for (const exercise of resolved) {
+    if (seen.has(exercise.id)) {
+      continue;
+    }
+    seen.add(exercise.id);
+    merged.push(exercise);
+  }
+  return merged;
 }
 
 export function sharedWorkoutPath(code: string, basePath?: string): string {

@@ -13,7 +13,9 @@ import {
   SHARED_WORKOUT_TRANSFER_PREFIX,
   buildSharedWorkout,
   decodeSharedWorkout,
+  draftFromSharedWorkout,
   encodeSharedWorkout,
+  mergeExerciseCatalog,
   sharedWorkoutPath,
   sharedWorkoutUrl,
 } from './shared-workout';
@@ -135,6 +137,40 @@ describe('buildSharedWorkout', () => {
     expect(() =>
       buildSharedWorkout({ name: 'Push day', exerciseIds: [] }, exercises),
     ).toThrow(INVALID_SHARED_WORKOUT_MESSAGE);
+  });
+});
+
+describe('draftFromSharedWorkout', () => {
+  it('keeps the shared workout name and resolved exercise order', () => {
+    const resolved = [
+      exercise('ex-9', 'Row', 'reps_only'),
+      exercise('ex-4', 'Bench Press', 'weight_reps'),
+    ];
+
+    expect(draftFromSharedWorkout(workout, resolved)).toEqual({
+      name: 'Push day',
+      exerciseIds: ['ex-9', 'ex-4'],
+    });
+  });
+});
+
+describe('mergeExerciseCatalog', () => {
+  it('keeps catalog authoritative and appends resolved-only exercises', () => {
+    const catalog = [
+      exercise('ex-1', 'Bench Press', 'time'),
+      exercise('ex-2', 'Plank', 'time'),
+    ];
+    const resolved = [
+      exercise('ex-1', 'Bench Press', 'weight_reps'),
+      exercise('ex-3', 'Row', 'reps_only'),
+      exercise('ex-3', 'Row', 'reps_only'),
+    ];
+
+    expect(mergeExerciseCatalog(catalog, resolved)).toEqual([
+      exercise('ex-1', 'Bench Press', 'time'),
+      exercise('ex-2', 'Plank', 'time'),
+      exercise('ex-3', 'Row', 'reps_only'),
+    ]);
   });
 });
 
