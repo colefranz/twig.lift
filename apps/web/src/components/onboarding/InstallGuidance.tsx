@@ -30,7 +30,7 @@ export function InstallGuidance() {
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
-        Open twig.lift full screen from your home screen. It works offline and
+        Open twig.lift from your home screen. It works offline and
         asks for no permissions beyond what your browser already has.
       </Typography>
 

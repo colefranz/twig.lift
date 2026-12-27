@@ -1,10 +1,10 @@
 'use client';
 
 import type { ExerciseRecord, TrackingType } from '@branz/contracts';
-import { Box, IconButton, Stack, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import { keyframes, type Theme } from '@mui/material/styles';
 import { useMemo } from 'react';
-import { CloseIcon } from '../AppIcons';
+import { ExerciseActionsMenu } from '../exercises/ExerciseActionsMenu';
 import { TrackingTypeControl } from '../session/TrackingTypeControl';
 
 const rowIn = (theme: Theme) => keyframes`
@@ -26,6 +26,8 @@ interface BuilderExerciseRowProps {
   readonly exercise: ExerciseRecord | undefined;
   readonly highlighted: boolean;
   readonly pending: boolean;
+  readonly count: number;
+  readonly onMove: (toIndex: number) => void;
   readonly onRemove: (exerciseId: string) => void;
   readonly onTrackingTypeChange: (
     exerciseId: string,
@@ -39,6 +41,8 @@ function BuilderExerciseRow({
   exercise,
   highlighted,
   pending,
+  count,
+  onMove,
   onRemove,
   onTrackingTypeChange,
 }: BuilderExerciseRowProps) {
@@ -68,10 +72,7 @@ function BuilderExerciseRow({
             {index + 1}. {label}
           </Typography>
           {exercise ? (
-            <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5 }}>
-              <Typography variant="caption" color="text.secondary">
-                Tracking
-              </Typography>
+            <Box sx={{ alignSelf: 'flex-start' }}>
               <TrackingTypeControl
                 exerciseName={label}
                 value={exercise.trackingType}
@@ -80,17 +81,16 @@ function BuilderExerciseRow({
                   onTrackingTypeChange(exercise.id, nextTrackingType)
                 }
               />
-            </Stack>
+            </Box>
           ) : null}
         </Stack>
-        <IconButton
-          size="small"
-          aria-label={`Remove ${label}`}
-          onClick={() => onRemove(exerciseId)}
-          sx={{ minWidth: 44, minHeight: 44 }}
-        >
-          <CloseIcon fontSize="small" />
-        </IconButton>
+        <ExerciseActionsMenu
+          exerciseName={label}
+          index={index}
+          count={count}
+          onMove={onMove}
+          onRemove={() => onRemove(exerciseId)}
+        />
       </Stack>
     </Box>
   );
@@ -101,6 +101,7 @@ export interface BuilderExerciseListProps {
   readonly exerciseIds: readonly string[];
   readonly highlightedId: string | null;
   readonly trackingPendingIds: ReadonlySet<string>;
+  readonly onMoveExercise: (exerciseId: string, toIndex: number) => void;
   readonly onRemove: (exerciseId: string) => void;
   readonly onTrackingTypeChange: (
     exerciseId: string,
@@ -113,6 +114,7 @@ export function BuilderExerciseList({
   exerciseIds,
   highlightedId,
   trackingPendingIds,
+  onMoveExercise,
   onRemove,
   onTrackingTypeChange,
 }: BuilderExerciseListProps) {
@@ -150,6 +152,8 @@ export function BuilderExerciseList({
           exercise={exerciseById.get(exerciseId)}
           highlighted={highlightedId === exerciseId}
           pending={trackingPendingIds.has(exerciseId)}
+          count={exerciseIds.length}
+          onMove={(toIndex) => onMoveExercise(exerciseId, toIndex)}
           onRemove={onRemove}
           onTrackingTypeChange={onTrackingTypeChange}
         />

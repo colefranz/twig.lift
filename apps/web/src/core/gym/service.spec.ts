@@ -563,7 +563,8 @@ describe('active session', () => {
     await gym.setSessionSetWeight(setId, 100);
     await gym.setSessionSetReps(setId, 5);
     await gym.addDropSet(setId);
-    await gym.addSessionExercise('ex-b');
+    const added = await gym.addSessionExercise('ex-b');
+    await gym.moveSessionExercise(added.exercises[1]!.id, 0);
     const afterSessionEdits = await storage.gym.workoutTemplates.read(
       (reader) => reader.get(template.id),
     );
@@ -582,8 +583,8 @@ describe('active session', () => {
     expect(loaded!.name).toBe('Push Day');
     expect(loaded!.templateId).toBe(template.id);
     expect(loaded!.exercises.map((entry) => entry.exerciseId)).toEqual([
-      'ex-a',
       'ex-b',
+      'ex-a',
     ]);
   });
 });
@@ -725,6 +726,22 @@ describe('session editing', () => {
       withExercise.exercises[1]!.id,
     );
     expect(removedExercise.exercises).toHaveLength(1);
+    const withSecond = await gym.addSessionExercise('ex-b');
+    const movedExercise = await gym.moveSessionExercise(
+      withSecond.exercises[1]!.id,
+      0,
+    );
+    expect(movedExercise.exercises.map((entry) => entry.exerciseId)).toEqual([
+      'ex-b',
+      'ex-a',
+    ]);
+    await expect(gym.moveSessionExercise('missing', 0)).rejects.toBeInstanceOf(
+      GymNotFoundError,
+    );
+    await expect(
+      gym.moveSessionExercise(movedExercise.exercises[0]!.id, 5),
+    ).rejects.toBeInstanceOf(GymValidationError);
+    await gym.moveSessionExercise(movedExercise.exercises[0]!.id, 1);
 
     const finished = await gym.finishSession();
     expect(finished.status).toBe('completed');

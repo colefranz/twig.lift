@@ -1,14 +1,7 @@
 'use client';
 
 import type { SessionExercise } from '@branz/contracts';
-import {
-  Box,
-  ButtonBase,
-  Card,
-  IconButton,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Box, ButtonBase, Card, Stack, Typography } from '@mui/material';
 import { Fragment, useId, type ReactNode } from 'react';
 import {
   countLoggedWorkingSets,
@@ -18,14 +11,18 @@ import {
 } from '../../core/gym/session-format';
 import { suggestedWeightForSet } from '../../core/gym/set-prefill';
 import { useLastPerformance } from '../../hooks/useGymQueries';
-import { CloseIcon } from '../AppIcons';
+import { CheckIcon } from '../AppIcons';
+import { ExerciseActionsMenu } from '../exercises/ExerciseActionsMenu';
 
 export interface SessionExerciseCardProps {
   readonly exerciseEntry: SessionExercise;
   readonly exerciseName: string;
+  readonly index: number;
+  readonly exerciseCount: number;
   readonly expanded: boolean;
   readonly structuralDisabled: boolean;
   readonly onToggle: () => void;
+  readonly onMove?: (toIndex: number) => void;
   readonly onRemove?: () => void;
   readonly trackingTypeControl?: ReactNode;
   readonly renderSetRow: (
@@ -34,16 +31,17 @@ export interface SessionExerciseCardProps {
   ) => ReactNode;
 }
 
-function loggedSetsLabel(count: number): string {
-  return `${count} ${count === 1 ? 'set' : 'sets'} logged`;
-}
+const COMPLETED_SET_TARGET = 3;
 
 export function SessionExerciseCard({
   exerciseEntry,
   exerciseName,
+  index,
+  exerciseCount,
   expanded,
   structuralDisabled,
   onToggle,
+  onMove,
   onRemove,
   trackingTypeControl,
   renderSetRow,
@@ -103,28 +101,33 @@ export function SessionExerciseCard({
                 {exerciseName}
               </Typography>
             </Stack>
-            <Typography
-              component="span"
-              variant="body2"
-              sx={{
-                flexShrink: 0,
-                color: loggedSets > 0 ? 'primary.main' : 'text.secondary',
-              }}
-            >
-              {loggedSetsLabel(loggedSets)}
-            </Typography>
+            {loggedSets >= COMPLETED_SET_TARGET ? (
+              <Box
+                component="span"
+                role="img"
+                aria-label={`At least ${COMPLETED_SET_TARGET} sets logged`}
+                sx={{
+                  display: 'inline-flex',
+                  flexShrink: 0,
+                  color: 'primary.main',
+                }}
+              >
+                <CheckIcon fontSize="small" />
+              </Box>
+            ) : null}
           </ButtonBase>
         </Typography>
-        <IconButton
-          type="button"
-          aria-label={`Remove ${exerciseName}`}
-          size="small"
-          disabled={structuralDisabled || !onRemove}
-          onClick={onRemove}
-          sx={{ minWidth: 44, minHeight: 44 }}
-        >
-          <CloseIcon fontSize="small" />
-        </IconButton>
+        {trackingTypeControl}
+        {onMove || onRemove ? (
+          <ExerciseActionsMenu
+            exerciseName={exerciseName}
+            index={index}
+            count={exerciseCount}
+            disabled={structuralDisabled}
+            onMove={onMove}
+            onRemove={onRemove}
+          />
+        ) : null}
       </Stack>
       <Box
         id={panelId}
@@ -137,24 +140,10 @@ export function SessionExerciseCard({
           pt: 0.5,
         }}
       >
-        {lastPerformance || trackingTypeControl ? (
-          <Stack
-            direction="row"
-            sx={{
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 1,
-              mb: 1,
-              minHeight: 32,
-            }}
-          >
-            {lastPerformance ? (
-              <Typography variant="body2">Last: {lastPerformance}</Typography>
-            ) : (
-              <span />
-            )}
-            {trackingTypeControl}
-          </Stack>
+        {lastPerformance ? (
+          <Typography variant="body2" sx={{ mb: 1 }}>
+            Last: {lastPerformance}
+          </Typography>
         ) : null}
         <Stack spacing={1}>
           {sets.map((description) => {

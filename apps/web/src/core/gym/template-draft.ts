@@ -1,4 +1,5 @@
 import { RECORD_NAME_MAX_LENGTH, type WorkoutTemplate } from '@branz/contracts';
+import { moveToIndex } from './ordering';
 
 export const DUPLICATE_NAME_SUFFIX = ' (Copy)';
 
@@ -74,6 +75,19 @@ export function removeExercise(
     ...draft,
     exerciseIds: draft.exerciseIds.filter((id) => id !== exerciseId),
   };
+}
+
+export function moveExercise(
+  draft: WorkoutDraft,
+  exerciseId: string,
+  toIndex: number,
+): WorkoutDraft {
+  const fromIndex = draft.exerciseIds.indexOf(exerciseId);
+  if (fromIndex === -1) {
+    return draft;
+  }
+  const exerciseIds = moveToIndex(draft.exerciseIds, fromIndex, toIndex);
+  return exerciseIds === draft.exerciseIds ? draft : { ...draft, exerciseIds };
 }
 
 export function duplicateTemplateName(name: string): string {

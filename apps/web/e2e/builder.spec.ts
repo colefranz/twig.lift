@@ -7,6 +7,13 @@ const PUSH_TEMPLATE_ID = '33333333-3333-4333-8333-333333333333';
 const PULL_TEMPLATE_ID = '44444444-4444-4444-8444-444444444444';
 const DELETED_TEMPLATE_ID = '55555555-5555-4555-8555-555555555555';
 
+async function removeExercise(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole('button', { name: `Actions for ${name}`, exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Remove', exact: true }).click();
+}
+
 function buildSnapshot() {
   const now = Date.now();
   const minutesAgo = (minutes: number) =>
@@ -160,9 +167,12 @@ test('creates a workout with fuzzy and custom exercises and persists after reloa
   await chestOption.click();
   await expect(addField).toHaveValue('');
   await expect(page.getByText('Added Chest Press')).toBeVisible();
-  const removeChest = page.getByRole('button', { name: 'Remove Chest Press' });
-  await expect(removeChest).toBeVisible();
-  await expect(removeChest).toHaveCSS('min-width', '44px');
+  const chestActions = page.getByRole('button', {
+    name: 'Actions for Chest Press',
+    exact: true,
+  });
+  await expect(chestActions).toBeVisible();
+  await expect(chestActions).toHaveCSS('min-width', '44px');
   await expect(createButton).toBeEnabled();
 
   await addField.fill('Landmine Press');
@@ -243,13 +253,14 @@ test('reuses exact exercise names and disables already-added options', async ({
       exact: true,
     })
     .click();
-  const removeLandmine = page.getByRole('button', {
-    name: 'Remove Landmine Press',
+  const landmineActions = page.getByRole('button', {
+    name: 'Actions for Landmine Press',
+    exact: true,
   });
-  await expect(removeLandmine).toBeVisible();
+  await expect(landmineActions).toBeVisible();
   await expect(page.getByText('Added Landmine Press')).toBeVisible();
 
-  await removeLandmine.click();
+  await removeExercise(page, 'Landmine Press');
   await expect(page.getByText('Added Landmine Press')).toHaveCount(0);
   await addField.fill('Landmine Press');
   const existingLandmine = page.getByRole('option', {
@@ -259,13 +270,13 @@ test('reuses exact exercise names and disables already-added options', async ({
   await expect(existingLandmine).toBeVisible();
   await expect(existingLandmine).not.toHaveAttribute('aria-disabled', 'true');
   await existingLandmine.click();
-  await expect(removeLandmine).toBeVisible();
+  await expect(landmineActions).toBeVisible();
   await expect(page.getByText('Added Landmine Press')).toBeVisible();
 
   await addField.fill('chest');
   await page.getByRole('option', { name: 'Chest Press', exact: true }).click();
   await expect(
-    page.getByRole('button', { name: 'Remove Chest Press' }),
+    page.getByRole('button', { name: 'Actions for Chest Press', exact: true }),
   ).toBeVisible();
 
   await addField.fill('chest');
@@ -275,10 +286,10 @@ test('reuses exact exercise names and disables already-added options', async ({
   await expect(addedChest).toBeVisible();
   await expect(addedChest).toHaveAttribute('aria-disabled', 'true');
   await expect(
-    page.getByRole('button', { name: 'Remove Chest Press' }),
+    page.getByRole('button', { name: 'Actions for Chest Press', exact: true }),
   ).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Remove Landmine Press' }).click();
+  await removeExercise(page, 'Landmine Press');
   await addField.fill('  LANDMINE   press ');
   await expect(page.getByText(/new item/)).toHaveCount(0);
   const existing = page.getByRole('option', {
@@ -289,7 +300,10 @@ test('reuses exact exercise names and disables already-added options', async ({
   await expect(existing).not.toHaveAttribute('aria-disabled', 'true');
   await existing.click();
   await expect(
-    page.getByRole('button', { name: 'Remove Landmine Press' }),
+    page.getByRole('button', {
+      name: 'Actions for Landmine Press',
+      exact: true,
+    }),
   ).toBeVisible();
   expect(await countExercisesNamed(page, 'Landmine Press')).toBe(1);
 });
@@ -313,7 +327,7 @@ test('edits, discards draft changes on back, and duplicates without changing the
   await expect(page.getByText('2. Squat')).toBeVisible();
 
   await nameField.fill('Push Updated');
-  await page.getByRole('button', { name: 'Remove Squat' }).click();
+  await removeExercise(page, 'Squat');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/?$/);
   const updatedCard = page.getByRole('article', { name: 'Push Updated' });
@@ -326,7 +340,7 @@ test('edits, discards draft changes on back, and duplicates without changing the
   await page.getByRole('menuitem', { name: 'Edit' }).click();
   await expect(page.getByLabel('Workout Name')).toHaveValue('Push Updated');
   await page.getByLabel('Workout Name').fill('Scratch');
-  await page.getByRole('button', { name: 'Remove Bench Press' }).click();
+  await removeExercise(page, 'Bench Press');
   await page.getByRole('link', { name: 'Back to workouts' }).click();
   await expect(page).toHaveURL(/\/home\/?$/);
   await expect(
@@ -365,6 +379,35 @@ test('edits, discards draft changes on back, and duplicates without changing the
   await expect(page.getByText('Push Draft')).toHaveCount(0);
 });
 
+test('reorders exercises in the builder and saves the new order', async ({
+  page,
+}) => {
+  await openAsUser(page);
+  await importSnapshot(page, buildSnapshot());
+
+  const pushCard = page.getByRole('article', { name: 'Push Day' });
+  await pushCard.getByRole('button', { name: 'Actions for Push Day' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+
+  await page
+    .getByRole('button', { name: 'Actions for Bench Press', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Move down' }).click();
+  await expect(page.getByText('1. Squat')).toBeVisible();
+  await expect(page.getByText('2. Bench Press')).toBeVisible();
+  await expect(page.getByText('Moved Bench Press to position 2')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/home\/?$/);
+  await page
+    .getByRole('article', { name: 'Push Day' })
+    .getByRole('button', { name: 'Actions for Push Day' })
+    .click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await expect(page.getByText('1. Squat')).toBeVisible();
+  await expect(page.getByText('2. Bench Press')).toBeVisible();
+});
+
 test('edit loads fresh template data after a snapshot restore replaces cached template', async ({
   page,
 }) => {
@@ -399,10 +442,10 @@ test('edit loads fresh template data after a snapshot restore replaces cached te
   await expect(page.getByText('1. Squat')).toBeVisible();
   await expect(page.getByText('1. Bench Press')).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Remove Squat' }),
+    page.getByRole('button', { name: 'Actions for Squat', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Remove Bench Press' }),
+    page.getByRole('button', { name: 'Actions for Bench Press', exact: true }),
   ).toHaveCount(0);
 });
 

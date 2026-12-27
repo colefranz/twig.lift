@@ -8,6 +8,7 @@ import {
   emptyDraft,
   hasExercise,
   isValidWorkoutName,
+  moveExercise,
   removeExercise,
   workoutNameError,
 } from './template-draft';
@@ -52,6 +53,24 @@ describe('workout drafts', () => {
     const removed = removeExercise(draft, 'ex-a');
     expect(removed.exerciseIds).toEqual(['ex-b']);
     expect(removeExercise(removed, 'ex-c')).toBe(removed);
+  });
+
+  it('reorders exercises without mutating the draft', () => {
+    const draft = { name: 'Push Day', exerciseIds: ['ex-a', 'ex-b', 'ex-c'] };
+    expect(moveExercise(draft, 'ex-c', 0).exerciseIds).toEqual([
+      'ex-c',
+      'ex-a',
+      'ex-b',
+    ]);
+    expect(moveExercise(draft, 'ex-a', 2).exerciseIds).toEqual([
+      'ex-b',
+      'ex-c',
+      'ex-a',
+    ]);
+    expect(draft.exerciseIds).toEqual(['ex-a', 'ex-b', 'ex-c']);
+    expect(moveExercise(draft, 'ex-b', 1)).toBe(draft);
+    expect(moveExercise(draft, 'ex-b', 3)).toBe(draft);
+    expect(moveExercise(draft, 'missing', 0)).toBe(draft);
   });
 
   it('builds duplicate names capped at the maximum length', () => {

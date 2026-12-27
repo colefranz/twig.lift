@@ -3,7 +3,7 @@
 import type { TrackingType } from '@branz/contracts';
 import { Button, IconButton, Menu, MenuItem } from '@mui/material';
 import { useId, useState, type MouseEvent } from 'react';
-import { MoreIcon } from '../AppIcons';
+import { TuneIcon } from '../AppIcons';
 
 const TRACKING_TYPE_OPTIONS: readonly {
   readonly value: TrackingType;
@@ -51,11 +51,10 @@ export function TrackingTypeControl({
         <IconButton
           type="button"
           size="small"
-          color="secondary"
           {...triggerProps}
           sx={{ minWidth: 44, minHeight: 44 }}
         >
-          <MoreIcon fontSize="small" />
+          <TuneIcon fontSize="small" />
         </IconButton>
       ) : (
         <Button
