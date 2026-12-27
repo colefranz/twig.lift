@@ -2,6 +2,7 @@
 
 import type {
   ExerciseRecord,
+  SharedWorkoutExercise,
   TrackingType,
   WorkoutSession,
   WorkoutTemplate,
@@ -116,6 +117,19 @@ export function useFindOrCreateExercise(): UseMutationResult<
   return useMutation({
     mutationFn: async (name) => {
       return requireService(service).findOrCreateExercise(name);
+    },
+  });
+}
+
+export function useFindOrCreateExercises(): UseMutationResult<
+  ExerciseRecord[],
+  Error,
+  readonly SharedWorkoutExercise[]
+> {
+  const service = useGymService();
+  return useMutation({
+    mutationFn: async (inputs) => {
+      return requireService(service).findOrCreateExercises(inputs);
     },
   });
 }

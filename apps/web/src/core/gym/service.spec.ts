@@ -104,6 +104,84 @@ describe('catalog', () => {
       GymValidationError,
     );
   });
+
+  it('creates missing shared exercises in order with one write', async () => {
+    const { storage, gym } = trackService();
+    const events = collectWrites(storage);
+
+    const created = await gym.findOrCreateExercises([
+      { name: '  Back Squat  ', trackingType: 'weight_reps' },
+      { name: 'Plank', trackingType: 'time' },
+      { name: 'Push-Up', trackingType: 'reps_only' },
+    ]);
+
+    expect(created.map((exercise) => exercise.name)).toEqual([
+      'Back Squat',
+      'Plank',
+      'Push-Up',
+    ]);
+    expect(created.map((exercise) => exercise.trackingType)).toEqual([
+      'weight_reps',
+      'time',
+      'reps_only',
+    ]);
+    expect(created.every((exercise) => exercise.isCustom)).toBe(true);
+    expect(new Set(created.map((exercise) => exercise.id)).size).toBe(3);
+    expect(events).toEqual([{ stores: ['exercises'], origin: 'local' }]);
+    expect(await gym.listExercises()).toHaveLength(3);
+  });
+
+  it('reuses existing exercises and collapses duplicate inputs', async () => {
+    const { storage, gym } = trackService();
+    await addExercise(storage, 'ex-a', 'Back Squat', 'reps_only');
+    const existing = await gym.getExercise('ex-a');
+
+    const resolved = await gym.findOrCreateExercises([
+      { name: '  back   squat ', trackingType: 'time' },
+      { name: 'Plank', trackingType: 'time' },
+      { name: 'BACK SQUAT', trackingType: 'weight_reps' },
+      { name: 'plank', trackingType: 'weight_reps' },
+    ]);
+
+    expect(resolved.map((exercise) => exercise.id)).toEqual([
+      'ex-a',
+      resolved[1]!.id,
+      'ex-a',
+      resolved[1]!.id,
+    ]);
+    expect(resolved[0]).toEqual(existing);
+    expect(resolved[2]).toBe(resolved[0]);
+    expect(resolved[3]).toBe(resolved[1]);
+    expect(resolved[1]).toMatchObject({
+      name: 'Plank',
+      isCustom: true,
+      trackingType: 'time',
+    });
+    expect(await gym.listExercises()).toHaveLength(2);
+  });
+
+  it('rejects invalid shared exercises without writing', async () => {
+    const { storage, gym } = trackService();
+    const events = collectWrites(storage);
+
+    await expect(
+      gym.findOrCreateExercises([
+        { name: 'Plank', trackingType: 'time' },
+        { name: '   ', trackingType: 'time' },
+      ]),
+    ).rejects.toBeInstanceOf(GymValidationError);
+
+    expect(events).toEqual([]);
+    expect(await gym.listExercises()).toEqual([]);
+  });
+
+  it('returns an empty list without writing for empty input', async () => {
+    const { storage, gym } = trackService();
+    const events = collectWrites(storage);
+
+    expect(await gym.findOrCreateExercises([])).toEqual([]);
+    expect(events).toEqual([]);
+  });
 });
 
 describe('tracking types', () => {

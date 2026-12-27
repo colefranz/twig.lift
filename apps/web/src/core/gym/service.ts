@@ -2,10 +2,12 @@ import {
   DEFAULT_TRACKING_TYPE,
   exerciseRecordSchema,
   normalizeExerciseName,
+  sharedWorkoutExerciseSchema,
   workoutSessionSchema,
   workoutTemplateSchema,
   type ExerciseRecord,
   type SessionSet,
+  type SharedWorkoutExercise,
   type TrackingType,
   type WorkoutSession,
   type WorkoutTemplate,
@@ -53,6 +55,9 @@ export interface GymService {
   listExercises(): Promise<ExerciseRecord[]>;
   getExercise(id: string): Promise<ExerciseRecord | null>;
   findOrCreateExercise(name: string): Promise<ExerciseRecord>;
+  findOrCreateExercises(
+    inputs: readonly SharedWorkoutExercise[],
+  ): Promise<ExerciseRecord[]>;
   setExerciseTrackingType(
     exerciseId: string,
     trackingType: TrackingType,
@@ -255,6 +260,44 @@ export function createGymService(storage: Storage): GymService {
           return exercise;
         }),
       );
+    },
+
+    async findOrCreateExercises(inputs) {
+      return withGymValidation(async () => {
+        if (inputs.length === 0) {
+          return [];
+        }
+        const requested = inputs.map((input) =>
+          sharedWorkoutExerciseSchema.parse(input),
+        );
+        return storage.gym.exercises.write(async (writer) => {
+          const resolved = new Map<string, ExerciseRecord>();
+          const records: ExerciseRecord[] = [];
+          for (const input of requested) {
+            const nameKey = normalizeExerciseName(input.name);
+            let record = resolved.get(nameKey);
+            if (!record) {
+              record = await writer.getByNameKey(nameKey);
+            }
+            if (!record) {
+              const timestamp = clock.nextTimestamp();
+              record = exerciseRecordSchema.parse({
+                id: clock.createId(),
+                name: input.name,
+                nameKey,
+                isCustom: true,
+                trackingType: input.trackingType,
+                createdAt: timestamp,
+                updatedAt: timestamp,
+              });
+              await writer.put(record);
+            }
+            resolved.set(nameKey, record);
+            records.push(record);
+          }
+          return records;
+        });
+      });
     },
 
     async setExerciseTrackingType(exerciseId, trackingType) {
