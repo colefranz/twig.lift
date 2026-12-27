@@ -8,6 +8,7 @@ import {
 
 export * from './account.js';
 export * from './gym.js';
+export * from './share.js';
 
 export const STORAGE_SNAPSHOT_VERSION = 1;
 
