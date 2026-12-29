@@ -1,16 +1,17 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useRequireUser } from '../../hooks/useRequireUser';
+import { useRequireStarted } from '../../hooks/useRequireStarted';
 import { AppLoadingOverlay } from '../AppLoadingOverlay';
 import { StorageErrorState } from '../StorageErrorState';
 
-export interface RequireUserProps {
+export interface RequireStartedProps {
   readonly children: ReactNode;
 }
 
-export function RequireUser({ children }: RequireUserProps) {
-  const { user, isLoading, isError, errorMessage, retry } = useRequireUser();
+export function RequireStarted({ children }: RequireStartedProps) {
+  const { started, isLoading, isError, errorMessage, retry } =
+    useRequireStarted();
 
   if (isError) {
     return (
@@ -23,7 +24,7 @@ export function RequireUser({ children }: RequireUserProps) {
     );
   }
 
-  if (isLoading || typeof user !== 'string') {
+  if (isLoading || started !== true) {
     return <AppLoadingOverlay />;
   }
 

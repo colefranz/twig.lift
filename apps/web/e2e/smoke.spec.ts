@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { openAsUser } from './support';
+import { openStarted } from './support';
 
 test('renders the Workouts heading and active Home tab', async ({ page }) => {
-  await openAsUser(page);
+  await openStarted(page);
 
   const heading = page.getByRole('heading', {
     name: 'Workouts',

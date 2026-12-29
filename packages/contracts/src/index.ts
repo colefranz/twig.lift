@@ -6,7 +6,6 @@ import {
   workoutTemplateSchema,
 } from './gym.js';
 
-export * from './account.js';
 export * from './gym.js';
 export * from './share.js';
 

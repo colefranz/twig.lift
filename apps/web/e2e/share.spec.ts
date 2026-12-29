@@ -1,6 +1,5 @@
 import type { SharedWorkout } from '@branz/contracts';
 import { expect, test, type Page } from '@playwright/test';
-import { ONBOARDING_DONE_KEY } from '../src/core/identity/identity';
 import { PENDING_SHARED_WORKOUT_KEY } from '../src/core/share/pending-share';
 import { SHARE_LINK_SUCCESS_NOTICE } from '../src/core/share/share-link';
 import {
@@ -9,7 +8,7 @@ import {
   encodeSharedWorkout,
 } from '../src/core/share/shared-workout';
 import { withBasePath } from '../src/lib/base-path';
-import { openAsUser, seedUser } from './support';
+import { openStarted, seedStarted } from './support';
 
 const EXERCISE_BENCH_ID = '11111111-1111-4111-8111-111111111111';
 const EXERCISE_LANDMINE_ID = '22222222-2222-4222-8222-222222222222';
@@ -68,7 +67,7 @@ function buildShareSnapshot() {
 }
 
 async function importSnapshot(page: Page, snapshot: unknown): Promise<void> {
-  await page.goto('./account/');
+  await page.goto('./settings/');
   await page.getByLabel('Import backup file').setInputFiles({
     name: 'backup.json',
     mimeType: 'application/json',
@@ -93,25 +92,11 @@ async function openShareLink(page: Page, code: string): Promise<void> {
   await page.goto(`./create/?share=${encodeURIComponent(code)}`);
 }
 
-async function completeAccountStep(page: Page, name = 'Sam'): Promise<void> {
-  const continueInBrowser = page.getByRole('button', {
-    name: 'Continue in browser',
-  });
-  const nameInput = page.getByRole('textbox', { name: 'Name', exact: true });
-  await expect(continueInBrowser.or(nameInput)).toBeVisible();
-  if (await continueInBrowser.isVisible()) {
-    await continueInBrowser.click();
-  }
-  await expect(nameInput).toBeVisible();
-  await nameInput.fill(name);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-}
-
 test('shares a workout link and creates a copy from the shared link', async ({
   page,
   context,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
     origin: new URL(page.url()).origin,
   });
@@ -158,20 +143,19 @@ test('shares a workout link and creates a copy from the shared link', async ({
   await expect(page.getByRole('article', { name: 'Push Day' })).toBeVisible();
 });
 
-test('resumes a shared workout after onboarding a new signed-out user', async ({
+test('resumes a shared workout after Get started on the opening page', async ({
   page,
 }) => {
   const code = await encodeSharedWorkout(SHARED_WORKOUT);
   await openShareLink(page, code);
 
-  await expect(page).toHaveURL(/\/onboarding\/?$/);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole('heading', { name: 'Welcome to twig.lift', level: 1 }),
+  ).toBeVisible();
   await expect.poll(() => readPendingCode(page)).toBe(code);
 
-  await completeAccountStep(page);
-  await expect(
-    page.getByRole('heading', { name: "You're all set", level: 1 }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Open app' }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
 
   await expect(page).toHaveURL(/\/create\/\?share=/);
   const url = new URL(page.url());
@@ -209,11 +193,11 @@ test('resumes a shared workout after onboarding a new signed-out user', async ({
   ).toContainText('Time');
 });
 
-test('resumes a pending share from the signed-in landing page', async ({
+test('resumes a pending share from the started landing redirect', async ({
   page,
 }) => {
   const code = await encodeSharedWorkout(SHARED_WORKOUT);
-  await seedUser(page);
+  await seedStarted(page);
   await page.evaluate(({ key, value }) => sessionStorage.setItem(key, value), {
     key: PENDING_SHARED_WORKOUT_KEY,
     value: code,
@@ -225,10 +209,10 @@ test('resumes a pending share from the signed-in landing page', async ({
   await expect.poll(() => readPendingCode(page)).toBeNull();
 });
 
-test('rejects an invalid share link when signed in and clears a matching pending code', async ({
+test('rejects an invalid share link when started and clears a matching pending code', async ({
   page,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await page.evaluate(({ key, value }) => sessionStorage.setItem(key, value), {
     key: PENDING_SHARED_WORKOUT_KEY,
     value: 'not-valid',
@@ -250,7 +234,7 @@ test('rejects an invalid share link when signed in and clears a matching pending
   expect(await readPendingCode(page)).toBe(otherCode);
 });
 
-test('rejects an invalid share link when signed out and stays on create', async ({
+test('rejects an invalid share link when unstarted and stays on create', async ({
   page,
 }) => {
   await openShareLink(page, 'not-valid');
@@ -260,21 +244,17 @@ test('rejects an invalid share link when signed out and stays on create', async 
   expect(await readPendingCode(page)).toBeNull();
 });
 
-test('routes a returning signed-out user to the shared workout after the account step', async ({
+test('resumes a pending share after Get started from /info', async ({
   page,
 }) => {
   const code = await encodeSharedWorkout(SHARED_WORKOUT);
-  await page.goto('./');
-  await page.evaluate(
-    (key) => localStorage.setItem(key, new Date().toISOString()),
-    ONBOARDING_DONE_KEY,
-  );
-  await openShareLink(page, code);
+  await page.goto('./info/');
+  await page.evaluate(({ key, value }) => sessionStorage.setItem(key, value), {
+    key: PENDING_SHARED_WORKOUT_KEY,
+    value: code,
+  });
 
-  await expect(page).toHaveURL(/\/onboarding\/?$/);
-  await expect.poll(() => readPendingCode(page)).toBe(code);
-
-  await completeAccountStep(page);
+  await page.getByRole('button', { name: 'Get started' }).click();
 
   await expect(page).toHaveURL(/\/create\/\?share=/);
   const url = new URL(page.url());

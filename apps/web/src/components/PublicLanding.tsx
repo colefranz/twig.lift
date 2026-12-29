@@ -1,3 +1,5 @@
+'use client';
+
 import {
   Box,
   Button,
@@ -7,8 +9,10 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { pendingSharedWorkoutPath } from '../core/share';
 import { withBasePath } from '../lib/base-path';
+import { startApp } from '../lib/started';
 
 const FEATURES = [
   {
@@ -28,6 +32,13 @@ const FEATURES = [
 ] as const;
 
 export function PublicLanding() {
+  const router = useRouter();
+
+  const handleStart = () => {
+    startApp();
+    router.push(pendingSharedWorkoutPath() ?? '/home');
+  };
+
   return (
     <Container maxWidth="sm" sx={{ py: 6 }}>
       <Stack spacing={3} sx={{ alignItems: 'center', textAlign: 'center' }}>
@@ -47,8 +58,7 @@ export function PublicLanding() {
           your own device.
         </Typography>
         <Button
-          component={Link}
-          href="/onboarding"
+          onClick={handleStart}
           variant="contained"
           size="large"
           fullWidth

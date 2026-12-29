@@ -46,7 +46,7 @@ describe('stripBasePath', () => {
 
   it('removes a matching base path prefix', () => {
     expect(stripBasePath('/repo/home', '/repo')).toBe('/home');
-    expect(stripBasePath('/repo/account/', '/repo')).toBe('/account/');
+    expect(stripBasePath('/repo/settings/', '/repo')).toBe('/settings/');
   });
 
   it('leaves paths outside the base path unchanged', () => {

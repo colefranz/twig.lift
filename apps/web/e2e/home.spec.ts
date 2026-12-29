@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openAsUser } from './support';
+import { openStarted } from './support';
 
 const EXERCISE_BENCH_ID = '11111111-1111-4111-8111-111111111111';
 const EXERCISE_SQUAT_ID = '22222222-2222-4222-8222-222222222222';
@@ -99,7 +99,7 @@ function buildSnapshot(options: { activeSession?: boolean } = {}) {
 }
 
 async function importSnapshot(page: Page, snapshot: unknown): Promise<void> {
-  await page.goto('./account/');
+  await page.goto('./settings/');
   await page.getByLabel('Import backup file').setInputFiles({
     name: 'backup.json',
     mimeType: 'application/json',
@@ -114,7 +114,7 @@ async function importSnapshot(page: Page, snapshot: unknown): Promise<void> {
 }
 
 test('shows the empty state and links to create', async ({ page }) => {
-  await openAsUser(page);
+  await openStarted(page);
 
   await expect(
     page.getByRole('heading', { name: 'Workouts', level: 1 }),
@@ -132,7 +132,7 @@ test('shows the empty state and links to create', async ({ page }) => {
 test('shows the resume banner, ordered templates, and resolves start conflicts', async ({
   page,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await importSnapshot(page, buildSnapshot());
 
   const banner = page.getByRole('region', { name: 'Active workout' });
@@ -184,7 +184,7 @@ test('shows the resume banner, ordered templates, and resolves start conflicts',
 });
 
 test('cancels the active session from the resume banner', async ({ page }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await importSnapshot(page, buildSnapshot());
 
   const banner = page.getByRole('region', { name: 'Active workout' });
@@ -207,7 +207,7 @@ test('cancels the active session from the resume banner', async ({ page }) => {
 test('starts a template directly when no session is active', async ({
   page,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await importSnapshot(page, buildSnapshot({ activeSession: false }));
   await expect(
     page.getByRole('region', { name: 'Active workout' }),
@@ -231,7 +231,7 @@ test('starts a template directly when no session is active', async ({
 test('confirms template deletion and keeps the tombstone after reload', async ({
   page,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await importSnapshot(page, buildSnapshot());
 
   const pushCard = page.getByRole('article', { name: 'Push Day' });

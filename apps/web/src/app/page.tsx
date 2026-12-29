@@ -7,18 +7,18 @@ import { PublicLanding } from '../components/PublicLanding';
 import { StorageErrorState } from '../components/StorageErrorState';
 import { pendingSharedWorkoutPath } from '../core/share';
 import { useStorageFailure } from '../hooks/useStorageFailure';
-import { useActiveUser } from '../lib/auth';
+import { useStarted } from '../lib/started';
 
 export default function LandingPage() {
   const router = useRouter();
-  const user = useActiveUser();
+  const started = useStarted();
   const failure = useStorageFailure();
 
   useEffect(() => {
-    if (typeof user === 'string') {
+    if (started === true) {
       router.replace(pendingSharedWorkoutPath() ?? '/home');
     }
-  }, [user, router]);
+  }, [started, router]);
 
   if (failure.isError) {
     return (
@@ -31,7 +31,7 @@ export default function LandingPage() {
     );
   }
 
-  if (user === undefined || typeof user === 'string') {
+  if (started === undefined || started === true) {
     return <AppLoadingOverlay />;
   }
 

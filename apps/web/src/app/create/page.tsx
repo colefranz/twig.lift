@@ -5,7 +5,7 @@ import { Suspense } from 'react';
 import { AppLoadingOverlay } from '../../components/AppLoadingOverlay';
 import { BackLink } from '../../components/screen/BackLink';
 import { PageShell } from '../../components/screen/PageShell';
-import { RequireUser } from '../../components/screen/RequireUser';
+import { RequireStarted } from '../../components/screen/RequireStarted';
 import type { RenderPage } from '../../components/screen/page-model';
 import { SharedWorkoutEntry } from '../../components/workouts/SharedWorkoutEntry';
 import { WorkoutBuilder } from '../../components/workouts/WorkoutBuilder';
@@ -32,9 +32,9 @@ function CreatePageContent() {
   }
 
   return (
-    <RequireUser>
+    <RequireStarted>
       <WorkoutBuilder renderPage={renderCreatePage} />
-    </RequireUser>
+    </RequireStarted>
   );
 }
 

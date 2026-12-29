@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { BUILT_IN_EXERCISES } from '../src/core/gym/seed';
-import { openAsUser, openBackupSection, readStoredAccounts } from './support';
+import { openStarted, openBackupSection } from './support';
 
 const SEEDED_EXERCISE_COUNT = BUILT_IN_EXERCISES.length;
 const IMPORTED_EXERCISE_ID = '11111111-1111-4111-8111-111111111111';
@@ -82,7 +82,7 @@ async function importBackupFile(page: Page, snapshot: unknown) {
 }
 
 async function exportSnapshot(page: Page) {
-  await page.goto('./account/');
+  await page.goto('./settings/');
   await openBackupSection(page, 'Portable file');
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup' }).click();
@@ -102,9 +102,7 @@ async function exportSnapshot(page: Page) {
 test('exports a backup and restores it after local changes', async ({
   page,
 }) => {
-  await openAsUser(page);
-  const initialAccounts = await readStoredAccounts(page);
-  expect(initialAccounts).toHaveLength(1);
+  await openStarted(page);
   const initial = await exportSnapshot(page);
   expect(initial.version).toBe(1);
   expect(initial.exportedAt).toEqual(expect.any(String));
@@ -112,8 +110,9 @@ test('exports a backup and restores it after local changes', async ({
   expect(initial.workoutTemplates).toEqual([]);
   expect(initial.workoutSessions).toEqual([]);
   expect(initial).not.toHaveProperty('accounts');
+  expect(initial).not.toHaveProperty('started');
 
-  await page.goto('./account/');
+  await page.goto('./settings/');
   const dialog = page.getByRole('dialog');
   await importBackupFile(page, importedSnapshot);
   await expect(dialog).toBeVisible();
@@ -132,7 +131,7 @@ test('exports a backup and restores it after local changes', async ({
   const afterCancel = await exportSnapshot(page);
   expect(afterCancel.workoutTemplates).toEqual([]);
 
-  await page.goto('./account/');
+  await page.goto('./settings/');
   await importBackupFile(page, importedSnapshot);
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Replace data' }).click();
@@ -153,14 +152,11 @@ test('exports a backup and restores it after local changes', async ({
   );
   expect(restored.workoutSessions).toEqual(importedSnapshot.workoutSessions);
 
-  expect(await readStoredAccounts(page)).toEqual(initialAccounts);
-
   await page.reload();
   await openBackupSection(page, 'Portable file');
   await expect(
     page.getByRole('button', { name: 'Export backup' }),
   ).toBeVisible();
-  expect(await readStoredAccounts(page)).toEqual(initialAccounts);
   const afterReload = await exportSnapshot(page);
   expect(afterReload.exercises).toEqual(importedSnapshot.exercises);
   expect(afterReload.workoutTemplates).toEqual(
@@ -182,12 +178,12 @@ test('copies and restores a transfer code through the clipboard', async ({
   page,
   context,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
     origin: new URL(page.url()).origin,
   });
 
-  await page.goto('./account/');
+  await page.goto('./settings/');
   await openBackupSection(page, 'Transfer code');
   const codeField = page.getByRole('textbox', { name: 'Transfer code' });
   const restoreCodeButton = page.getByRole('button', { name: 'Restore code' });
@@ -238,7 +234,7 @@ test('copies and restores a transfer code through the clipboard', async ({
 test('reports friendly errors for invalid backup files without opening the dialog', async ({
   page,
 }) => {
-  await openAsUser(page, './account/');
+  await openStarted(page, './settings/');
   await openBackupSection(page, 'Portable file');
   await expect(
     page.getByRole('button', { name: 'Export backup' }),
@@ -288,7 +284,7 @@ test('disables transfer controls while a backup import is staging', async ({
       });
     };
   });
-  await openAsUser(page, './account/');
+  await openStarted(page, './settings/');
 
   const exportButton = page.getByRole('button', { name: 'Export backup' });
   const importButton = page.getByRole('button', { name: 'Import backup' });

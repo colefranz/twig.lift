@@ -3,12 +3,12 @@
 import { Button } from '@mui/material';
 import Link from 'next/link';
 import { PageShell } from '../../components/screen/PageShell';
-import { RequireUser } from '../../components/screen/RequireUser';
+import { RequireStarted } from '../../components/screen/RequireStarted';
 import { WorkoutHome } from '../../components/workouts/WorkoutHome';
 
 export default function HomePage() {
   return (
-    <RequireUser>
+    <RequireStarted>
       <WorkoutHome
         renderPage={(page) => (
           <PageShell
@@ -29,6 +29,6 @@ export default function HomePage() {
           </PageShell>
         )}
       />
-    </RequireUser>
+    </RequireStarted>
   );
 }

@@ -1,7 +1,5 @@
 import {
-  normalizeAccountName,
   normalizeExerciseName,
-  type AccountRecord,
   type ExerciseRecord,
   type WorkoutSession,
   type WorkoutTemplate,
@@ -10,13 +8,8 @@ import type { SnapshotContents } from '../ports';
 
 export const SCHEMA_FIXTURE = {
   databaseName: 'twig-lift-db',
-  version: 1,
+  version: 2,
   stores: [
-    {
-      name: 'accounts',
-      keyPath: 'id',
-      indexes: [{ name: 'byNameKey', keyPath: 'nameKey', unique: true }],
-    },
     {
       name: 'exercises',
       keyPath: 'id',
@@ -38,7 +31,6 @@ export const SCHEMA_FIXTURE = {
   ],
 } as const;
 
-const ACCOUNT_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const CUSTOM_EXERCISE_ID = '11111111-1111-4111-8111-111111111111';
 const LIVE_TEMPLATE_ID = '22222222-2222-4222-8222-222222222222';
 const DELETED_TEMPLATE_ID = '33333333-3333-4333-8333-333333333333';
@@ -53,15 +45,6 @@ const DROP_SET_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const CREATED_AT = '2026-01-01T00:00:00.000Z';
 
 const CUSTOM_EXERCISE_NAME = 'Fixture Curl';
-
-export const ACCOUNT_FIXTURE: AccountRecord = {
-  id: ACCOUNT_ID,
-  name: 'Fixture Account',
-  nameKey: normalizeAccountName('Fixture Account'),
-  createdAt: CREATED_AT,
-  updatedAt: '2026-01-02T00:00:00.000Z',
-  deletedAt: null,
-};
 
 const customExercise: ExerciseRecord = {
   id: CUSTOM_EXERCISE_ID,

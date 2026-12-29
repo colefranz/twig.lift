@@ -23,27 +23,27 @@ Install with `npm ci`. The `@branz/contracts` `prepare` script builds its `dist`
 
 ## Routes and data
 
-- `/` shows the landing when signed out and replaces to `/home` (or a pending shared workout route) when signed in.
-- `/onboarding` runs the install, account, and finish steps (install only on non-standalone mobile devices, account only when signed out), then replaces to `/home` or the pending shared workout route.
+- `/` shows the opening page until the local started flag is set, then replaces to `/home` (or a pending shared workout route).
+- `/info` always shows the opening page; the toolbar app name links here.
 - `/home` lists workout templates, starts or resumes a session, and soft-deletes templates.
 - `/create` builds a new workout template; `/create/?share=<code>` opens a shared workout in the builder (`share` is read with `useSearchParams` inside a `Suspense` boundary).
 - `/edit?id=<id>` edits a template; the `id` query parameter is read with `useSearchParams` inside a `Suspense` boundary so the statically exported route can hydrate.
 - `/active` logs the active session: working sets, drops, and exercise changes.
 - `/calendar` shows the completed-session month grid and day session picker.
 - `/calendar/session?id=<id>` shows a completed workout; the `id` query parameter is read with `useSearchParams` inside a `Suspense` boundary.
-- `/account` renames the account, manages backup/restore and transfer codes, shows install guidance, and signs out.
-- Signed-in routes gate on the active identity; signed-out users are redirected to `/`, except a valid `/create/?share=<code>` link, which stashes the code and routes through `/onboarding`.
-- IndexedDB database `twig-lift-db` version 1 stores `accounts`, `exercises`, `workoutTemplates`, and `workoutSessions`.
-- Account records live in IndexedDB with a unique `byNameKey` index; exercises also have a unique `byNameKey` index.
+- `/settings` manages backup/restore and transfer codes and shows install guidance.
+- App routes gate on the local started flag; unstarted users are redirected to `/`, except a valid `/create/?share=<code>` link, which stashes the code and routes to `/`.
+- IndexedDB database `twig-lift-db` version 2 stores `exercises`, `workoutTemplates`, and `workoutSessions`; version 1 databases are migrated by dropping the legacy `accounts` store.
+- Exercises have a unique `byNameKey` index.
 - The built-in exercise catalog is seeded at storage readiness and seeding is idempotent.
-- The active account name is a `localStorage` pointer at `twig-lift.account.v1`; all device keys use the `twig-lift.` namespace (for example `twig-lift.settings.v1` and the onboarding keys).
+- Clicking **Get started** sets the device-local flag at `twig-lift.started.v1`; all device keys use the `twig-lift.` namespace (for example `twig-lift.settings.v1`). Legacy account and onboarding keys are migrated to the started flag and removed.
 
 ## Sharing workouts
 
 - A share link has the form `<origin><basePath>/create/?share=<code>`, where `code` is a `twiglift-workout1.` transfer code of the workout name and its exercises (`name` and `trackingType`).
 - The Share action in a workout card's menu copies the link to the clipboard.
-- Opening the link while signed in prefills the builder: existing catalog exercises keep their local tracking type and unseen exercises are created from the shared payload.
-- Opening the link while signed out stashes the code in `sessionStorage` (`twig-lift.pending-shared-workout.v1`) and routes through `/onboarding`; once an account exists the app resumes at the shared create route. Invalid codes show an error without stashing.
+- Opening the link after the app is started prefills the builder: existing catalog exercises keep their local tracking type and unseen exercises are created from the shared payload.
+- Opening the link before the app is started stashes the code in `sessionStorage` (`twig-lift.pending-shared-workout.v1`) and routes to `/`; clicking **Get started** resumes at the shared create route. Invalid codes show an error without stashing.
 
 ## `@branz/local-first` dependency
 
@@ -108,13 +108,13 @@ Playwright's web server builds the contracts and web export and starts the previ
 
 - Snapshots use `STORAGE_SNAPSHOT_VERSION = 1` and the `storageSnapshotSchema` shape: `version`, `exportedAt`, `exercises`, `workoutTemplates`, and `workoutSessions`.
 - Exports include the full exercise catalog, live and tombstoned templates (`deletedAt` non-null), and both active and completed sessions.
-- Accounts, identity, and device settings are excluded from snapshots; restoring a backup on another device requires onboarding there first.
-- Restore replaces only the gym stores (`exercises`, `workoutTemplates`, `workoutSessions`) atomically in one transaction; account records stay untouched.
+- The started flag and device settings are excluded from snapshots; restoring a backup on another device requires clicking **Get started** there first.
+- Restore replaces only the gym stores (`exercises`, `workoutTemplates`, `workoutSessions`) atomically in one transaction; device-local state stays untouched.
 - `createSnapshotEngine` from `@branz/local-first/snapshot` owns export timestamping, validation-ceiling orchestration, staged parsing, apply ordering, and applied events; app callbacks in `core/snapshot/snapshot.ts` own schema, merge, key policy, and preview/outcome shapes.
 - `createRestoreController` owns restore state and stale-request protection; `hooks/useSnapshotRestore.ts` adapts it to React and `core/snapshot/restore-messages.ts` supplies app-owned messages and error mapping.
 - File and clipboard transports declare `carriesSecrets: true`. File backups download as `twig-lift-snapshot.json`; clipboard transport encodes snapshots as `twiglift1.` transfer codes.
 - `snapshot.keyPolicy.forTransport(snapshot, capability)` returns the snapshot unchanged when `carriesSecrets` is true. Otherwise it validates with `storageSnapshotSchema` (throwing `InvalidSnapshotError` on failure) and returns a fresh object containing only the exercise, template, and session schema fields, stripping unknown fields without mutating the input.
-- Device settings use `localStorage` via `@branz/local-first/settings` and are excluded from snapshots.
+- Device settings and the started flag use `localStorage` and are excluded from snapshots.
 - Imported records dated in the future are rejected relative to a clock ceiling; rejected input leaves local data and emitted events unchanged.
 
 ## BYOK extension guidance

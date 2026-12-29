@@ -6,8 +6,8 @@ import {
   promptInstall,
   useCanPromptInstall,
   type InstallOutcome,
-} from '../../lib/pwa/install';
-import { useIsIos } from '../../lib/pwa/standalone';
+} from '../lib/pwa/install';
+import { useIsIos } from '../lib/pwa/standalone';
 
 const BROWSER_STEPS = [
   'Open your browser menu or look for the install icon in the address bar.',

@@ -5,7 +5,6 @@ import {
   type AppDatabase,
   type AppDatabaseOptions,
 } from './database';
-import { createAccountsStore } from './account-store';
 import { createGymStore } from './gym-store';
 import { createSnapshotStore } from './snapshot-store';
 
@@ -20,7 +19,6 @@ export function createStorageClock(clock: Clock): StorageClock {
 export function createStorageFromDatabase(database: AppDatabase): Storage {
   return {
     clock: createStorageClock(database.clock),
-    account: createAccountsStore(database),
     gym: createGymStore(database),
     snapshot: createSnapshotStore(database),
     onWrite: (listener) => database.onWrite(listener),

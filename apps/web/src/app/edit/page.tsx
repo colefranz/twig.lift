@@ -5,7 +5,7 @@ import { Suspense } from 'react';
 import { AppLoadingOverlay } from '../../components/AppLoadingOverlay';
 import { BackLink } from '../../components/screen/BackLink';
 import { PageShell } from '../../components/screen/PageShell';
-import { RequireUser } from '../../components/screen/RequireUser';
+import { RequireStarted } from '../../components/screen/RequireStarted';
 import { WorkoutBuilder } from '../../components/workouts/WorkoutBuilder';
 
 function EditWorkoutContent() {
@@ -29,10 +29,10 @@ function EditWorkoutContent() {
 
 export default function EditPage() {
   return (
-    <RequireUser>
+    <RequireStarted>
       <Suspense fallback={<AppLoadingOverlay />}>
         <EditWorkoutContent />
       </Suspense>
-    </RequireUser>
+    </RequireStarted>
   );
 }

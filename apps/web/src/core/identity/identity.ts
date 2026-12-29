@@ -2,17 +2,11 @@ import {
   isSettingsError,
   type KeyValueStore,
 } from '@branz/local-first/settings';
-import { z } from 'zod';
 
-export const ACCOUNT_KEY = 'twig-lift.account.v1';
-export const ONBOARDING_SESSION_KEY = 'twig-lift.onboarding-session.v1';
-export const ONBOARDING_DONE_KEY = 'twig-lift.onboarding-done.v1';
-
-export const onboardingSessionSchema = z.object({
-  stepId: z.string().min(1),
-});
-
-export type OnboardingSession = z.infer<typeof onboardingSessionSchema>;
+export const STARTED_KEY = 'twig-lift.started.v1';
+export const LEGACY_ACCOUNT_KEY = 'twig-lift.account.v1';
+export const LEGACY_ONBOARDING_SESSION_KEY = 'twig-lift.onboarding-session.v1';
+export const LEGACY_ONBOARDING_DONE_KEY = 'twig-lift.onboarding-done.v1';
 
 export interface IdentityChannel {
   subscribe(listener: () => void): () => void;
@@ -20,14 +14,8 @@ export interface IdentityChannel {
 }
 
 export interface Identity {
-  activeName(): string | null;
-  setName(name: string): void;
-  signOut(): void;
-  readOnboardingSession(): OnboardingSession | null;
-  writeOnboardingSession(session: OnboardingSession): void;
-  clearOnboardingSession(): void;
-  isOnboardingComplete(): boolean;
-  completeOnboarding(): void;
+  hasStarted(): boolean;
+  start(): void;
   subscribe(listener: () => void): () => void;
 }
 
@@ -36,70 +24,40 @@ export interface IdentityDependencies {
   readonly channel: IdentityChannel;
 }
 
-export function resolveStepIndex(
-  steps: readonly { readonly id: string }[],
-  stepId: string | null,
-): number {
-  if (!stepId) {
-    return 0;
-  }
-
-  const index = steps.findIndex((step) => step.id === stepId);
-  return index >= 0 ? index : 0;
-}
-
 export function createIdentity({
   store,
   channel,
 }: IdentityDependencies): Identity {
+  let migrated = false;
+
+  function migrateLegacy(): void {
+    if (migrated) {
+      return;
+    }
+    migrated = true;
+    const started = readValue(store, STARTED_KEY) !== null;
+    const legacyAccount = readValue(store, LEGACY_ACCOUNT_KEY)?.trim();
+    const legacyDone = readValue(store, LEGACY_ONBOARDING_DONE_KEY) !== null;
+    if (!started && (legacyAccount || legacyDone)) {
+      writeValue(store, STARTED_KEY, new Date().toISOString());
+    }
+    removeValue(store, LEGACY_ACCOUNT_KEY);
+    removeValue(store, LEGACY_ONBOARDING_SESSION_KEY);
+    removeValue(store, LEGACY_ONBOARDING_DONE_KEY);
+  }
+
   return {
-    activeName() {
-      const raw = readValue(store, ACCOUNT_KEY)?.trim();
-      return raw ? raw : null;
+    hasStarted() {
+      migrateLegacy();
+      return readValue(store, STARTED_KEY) !== null;
     },
 
-    setName(name) {
-      writeValue(store, ACCOUNT_KEY, name.trim());
-      channel.publish();
-    },
-
-    signOut() {
-      removeValue(store, ACCOUNT_KEY);
-      channel.publish();
-    },
-
-    readOnboardingSession() {
-      const raw = readValue(store, ONBOARDING_SESSION_KEY);
-      if (raw === null) {
-        return null;
+    start() {
+      migrateLegacy();
+      if (readValue(store, STARTED_KEY) !== null) {
+        return;
       }
-
-      try {
-        const parsed = onboardingSessionSchema.safeParse(JSON.parse(raw));
-        return parsed.success ? parsed.data : null;
-      } catch {
-        return null;
-      }
-    },
-
-    writeOnboardingSession(session) {
-      const parsed = onboardingSessionSchema.parse(session);
-      writeValue(store, ONBOARDING_SESSION_KEY, JSON.stringify(parsed));
-      channel.publish();
-    },
-
-    clearOnboardingSession() {
-      removeValue(store, ONBOARDING_SESSION_KEY);
-      channel.publish();
-    },
-
-    isOnboardingComplete() {
-      return readValue(store, ONBOARDING_DONE_KEY) !== null;
-    },
-
-    completeOnboarding() {
-      writeValue(store, ONBOARDING_DONE_KEY, new Date().toISOString());
-      removeValue(store, ONBOARDING_SESSION_KEY);
+      writeValue(store, STARTED_KEY, new Date().toISOString());
       channel.publish();
     },
 

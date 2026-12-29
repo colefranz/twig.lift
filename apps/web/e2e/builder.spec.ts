@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openAsUser, TEST_USER } from './support';
+import { openStarted } from './support';
 
 const EXERCISE_BENCH_ID = '11111111-1111-4111-8111-111111111111';
 const EXERCISE_SQUAT_ID = '22222222-2222-4222-8222-222222222222';
@@ -116,7 +116,7 @@ async function replaceSnapshot(page: Page, snapshot: unknown): Promise<void> {
 }
 
 async function importSnapshot(page: Page, snapshot: unknown): Promise<void> {
-  await page.goto('./account/');
+  await page.goto('./settings/');
   await replaceSnapshot(page, snapshot);
   await page.goto('./home/');
 }
@@ -146,7 +146,7 @@ async function countExercisesNamed(page: Page, name: string): Promise<number> {
 test('creates a workout with fuzzy and custom exercises and persists after reload', async ({
   page,
 }) => {
-  await openAsUser(page, './create/');
+  await openStarted(page, './create/');
   const nameField = page.getByLabel('Workout Name');
   const addField = page.getByLabel('Add Exercise');
   const createButton = page.getByRole('button', { name: 'Create' });
@@ -201,7 +201,7 @@ test('creates a workout with fuzzy and custom exercises and persists after reloa
 test('sets exercise tracking type in the builder and persists after reload', async ({
   page,
 }) => {
-  await openAsUser(page, './create/');
+  await openStarted(page, './create/');
   const nameField = page.getByLabel('Workout Name');
   const addField = page.getByLabel('Add Exercise');
   await nameField.fill('Tracking Day');
@@ -243,7 +243,7 @@ test('sets exercise tracking type in the builder and persists after reload', asy
 test('reuses exact exercise names and disables already-added options', async ({
   page,
 }) => {
-  await openAsUser(page, './create/');
+  await openStarted(page, './create/');
   const addField = page.getByLabel('Add Exercise');
 
   await addField.fill('Landmine Press');
@@ -311,7 +311,7 @@ test('reuses exact exercise names and disables already-added options', async ({
 test('edits, discards draft changes on back, and duplicates without changing the original', async ({
   page,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await importSnapshot(page, buildSnapshot());
 
   const pushCard = page.getByRole('article', { name: 'Push Day' });
@@ -382,7 +382,7 @@ test('edits, discards draft changes on back, and duplicates without changing the
 test('reorders exercises in the builder and saves the new order', async ({
   page,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await importSnapshot(page, buildSnapshot());
 
   const pushCard = page.getByRole('article', { name: 'Push Day' });
@@ -411,7 +411,7 @@ test('reorders exercises in the builder and saves the new order', async ({
 test('edit loads fresh template data after a snapshot restore replaces cached template', async ({
   page,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await importSnapshot(page, buildSnapshot());
 
   const pushCard = page.getByRole('article', { name: 'Push Day' });
@@ -423,9 +423,8 @@ test('edit loads fresh template data after a snapshot restore replaces cached te
   await page.getByRole('link', { name: 'Back to workouts' }).click();
   await expect(page).toHaveURL(/\/home\/?$/);
 
-  await page.getByRole('button', { name: `Account for ${TEST_USER}` }).click();
-  await page.getByRole('menuitem', { name: 'Account' }).click();
-  await expect(page).toHaveURL(/\/account\/?$/);
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/\/settings\/?$/);
   await replaceSnapshot(page, buildRestoredSnapshot());
 
   await page.getByRole('tab', { name: 'Home' }).click();
@@ -452,7 +451,7 @@ test('edit loads fresh template data after a snapshot restore replaces cached te
 test('edit does not render a cached template after a snapshot restore tombstones it', async ({
   page,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await importSnapshot(page, buildSnapshot());
 
   const pushCard = page.getByRole('article', { name: 'Push Day' });
@@ -463,8 +462,7 @@ test('edit does not render a cached template after a snapshot restore tombstones
   await page.getByRole('link', { name: 'Back to workouts' }).click();
   await expect(page).toHaveURL(/\/home\/?$/);
 
-  await page.getByRole('button', { name: `Account for ${TEST_USER}` }).click();
-  await page.getByRole('menuitem', { name: 'Account' }).click();
+  await page.getByRole('tab', { name: 'Settings' }).click();
   await replaceSnapshot(page, buildDeletedTemplateSnapshot());
 
   await page.goBack();
@@ -481,7 +479,7 @@ test('edit save does not overwrite a template deleted while editing', async ({
   page,
   context,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await importSnapshot(page, buildSnapshot());
 
   const pushCard = page.getByRole('article', { name: 'Push Day' });
@@ -490,7 +488,7 @@ test('edit save does not overwrite a template deleted while editing', async ({
   await expect(page.getByLabel('Workout Name')).toHaveValue('Push Day');
 
   const otherPage = await context.newPage();
-  await otherPage.goto('./account/');
+  await otherPage.goto('./settings/');
   await replaceSnapshot(otherPage, buildDeletedTemplateSnapshot());
   await otherPage.close();
 
@@ -511,7 +509,7 @@ test('edit save does not overwrite a template deleted while editing', async ({
 test('recovers from missing, unknown, and deleted edit ids', async ({
   page,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   await importSnapshot(page, buildSnapshot());
 
   for (const path of [

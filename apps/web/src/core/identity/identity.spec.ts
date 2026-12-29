@@ -1,10 +1,11 @@
 import type { KeyValueStore } from '@branz/local-first/settings';
 import { describe, expect, it } from 'vitest';
 import {
-  ACCOUNT_KEY,
   createIdentity,
-  ONBOARDING_SESSION_KEY,
-  resolveStepIndex,
+  LEGACY_ACCOUNT_KEY,
+  LEGACY_ONBOARDING_DONE_KEY,
+  LEGACY_ONBOARDING_SESSION_KEY,
+  STARTED_KEY,
   type IdentityChannel,
 } from './identity';
 
@@ -55,70 +56,70 @@ function createIdentityHarness() {
 }
 
 describe('createIdentity', () => {
-  it('stores a trimmed active name and clears it on sign out', () => {
+  it('starts unstarted and marks the app as started idempotently', () => {
     const { store, channel, identity } = createIdentityHarness();
     let notifications = 0;
     identity.subscribe(() => {
       notifications += 1;
     });
 
-    expect(identity.activeName()).toBeNull();
+    expect(identity.hasStarted()).toBe(false);
 
-    identity.setName('  Cole  ');
-    expect(store.get(ACCOUNT_KEY)).toBe('Cole');
-    expect(identity.activeName()).toBe('Cole');
+    identity.start();
+    expect(store.get(STARTED_KEY)).not.toBeNull();
+    expect(identity.hasStarted()).toBe(true);
     expect(notifications).toBe(1);
+    expect(channel.publishCount).toBe(1);
 
-    identity.signOut();
-    expect(store.get(ACCOUNT_KEY)).toBeNull();
-    expect(identity.activeName()).toBeNull();
-    expect(notifications).toBe(2);
-    expect(channel.publishCount).toBe(2);
+    identity.start();
+    expect(identity.hasStarted()).toBe(true);
+    expect(notifications).toBe(1);
+    expect(channel.publishCount).toBe(1);
   });
 
-  it('ignores a malformed onboarding session', () => {
+  it('migrates a legacy account or onboarding completion to started', () => {
+    const accountHarness = createIdentityHarness();
+    accountHarness.store.set(LEGACY_ACCOUNT_KEY, 'Cole');
+    accountHarness.store.set(
+      LEGACY_ONBOARDING_SESSION_KEY,
+      '{"stepId":"finish"}',
+    );
+    accountHarness.store.set(LEGACY_ONBOARDING_DONE_KEY, '2026-01-01');
+
+    expect(accountHarness.identity.hasStarted()).toBe(true);
+    expect(accountHarness.store.get(STARTED_KEY)).not.toBeNull();
+    expect(accountHarness.store.get(LEGACY_ACCOUNT_KEY)).toBeNull();
+    expect(accountHarness.store.get(LEGACY_ONBOARDING_SESSION_KEY)).toBeNull();
+    expect(accountHarness.store.get(LEGACY_ONBOARDING_DONE_KEY)).toBeNull();
+
+    const doneHarness = createIdentityHarness();
+    doneHarness.store.set(LEGACY_ONBOARDING_DONE_KEY, '2026-01-01');
+
+    expect(doneHarness.identity.hasStarted()).toBe(true);
+    expect(doneHarness.store.get(STARTED_KEY)).not.toBeNull();
+    expect(doneHarness.store.get(LEGACY_ONBOARDING_DONE_KEY)).toBeNull();
+  });
+
+  it('does not treat an abandoned onboarding session as started', () => {
     const { store, identity } = createIdentityHarness();
+    store.set(LEGACY_ONBOARDING_SESSION_KEY, '{"stepId":"account"}');
 
-    expect(identity.readOnboardingSession()).toBeNull();
-
-    store.set(ONBOARDING_SESSION_KEY, '{');
-    expect(identity.readOnboardingSession()).toBeNull();
-
-    store.set(ONBOARDING_SESSION_KEY, JSON.stringify({ stepId: '' }));
-    expect(identity.readOnboardingSession()).toBeNull();
+    expect(identity.hasStarted()).toBe(false);
+    expect(store.get(STARTED_KEY)).toBeNull();
+    expect(store.get(LEGACY_ONBOARDING_SESSION_KEY)).toBeNull();
   });
 
-  it('round-trips the onboarding session and clears it', () => {
-    const { identity } = createIdentityHarness();
+  it('notifies subscribers through the channel', () => {
+    const { channel, identity } = createIdentityHarness();
+    let notifications = 0;
+    const unsubscribe = identity.subscribe(() => {
+      notifications += 1;
+    });
 
-    identity.writeOnboardingSession({ stepId: 'install' });
-    expect(identity.readOnboardingSession()).toEqual({ stepId: 'install' });
-
-    identity.clearOnboardingSession();
-    expect(identity.readOnboardingSession()).toBeNull();
-  });
-
-  it('completes onboarding, clears the session, and is idempotent', () => {
-    const { identity } = createIdentityHarness();
-
-    expect(identity.isOnboardingComplete()).toBe(false);
-    identity.writeOnboardingSession({ stepId: 'install' });
-
-    identity.completeOnboarding();
-    expect(identity.isOnboardingComplete()).toBe(true);
-    expect(identity.readOnboardingSession()).toBeNull();
-
-    identity.completeOnboarding();
-    expect(identity.isOnboardingComplete()).toBe(true);
-  });
-});
-
-describe('resolveStepIndex', () => {
-  const steps = [{ id: 'install' }, { id: 'profile' }];
-
-  it('finds the stored step and falls back to the first', () => {
-    expect(resolveStepIndex(steps, 'profile')).toBe(1);
-    expect(resolveStepIndex(steps, null)).toBe(0);
-    expect(resolveStepIndex(steps, 'retired-step')).toBe(0);
+    channel.publish();
+    expect(notifications).toBe(1);
+    unsubscribe();
+    channel.publish();
+    expect(notifications).toBe(1);
   });
 });

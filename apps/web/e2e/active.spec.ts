@@ -3,7 +3,7 @@ import {
   DATABASE_NAME,
   WORKOUT_SESSIONS_STORE,
 } from '../src/core/storage/indexed-db/database';
-import { openAsUser } from './support';
+import { openStarted } from './support';
 
 const EXERCISE_BENCH_ID = '11111111-1111-4111-8111-111111111111';
 const EXERCISE_SQUAT_ID = '22222222-2222-4222-8222-222222222222';
@@ -207,7 +207,7 @@ async function importSnapshot(page: Page, snapshot: unknown): Promise<void> {
 }
 
 async function openActive(page: Page, snapshot: unknown): Promise<void> {
-  await openAsUser(page, './account/');
+  await openStarted(page, './settings/');
   await importSnapshot(page, snapshot);
   await page.goto('./active/');
 }
@@ -738,7 +738,7 @@ test('commits prefilled weight and reps before finishing', async ({ page }) => {
 test('shows a recoverable empty state when no session is active', async ({
   page,
 }) => {
-  await openAsUser(page, './active/');
+  await openStarted(page, './active/');
   await expect(page.getByText('No active workout.')).toBeVisible();
   const homeLink = page.getByRole('link', { name: 'Back to home' });
   await expect(homeLink).toHaveAttribute('href', /\/home\/?$/);

@@ -6,7 +6,7 @@ import { AppLoadingOverlay } from '../../../components/AppLoadingOverlay';
 import { CompletedSessionView } from '../../../components/calendar/CompletedSessionView';
 import { BackLink } from '../../../components/screen/BackLink';
 import { PageShell } from '../../../components/screen/PageShell';
-import { RequireUser } from '../../../components/screen/RequireUser';
+import { RequireStarted } from '../../../components/screen/RequireStarted';
 
 function CompletedSessionContent() {
   const searchParams = useSearchParams();
@@ -30,10 +30,10 @@ function CompletedSessionContent() {
 
 export default function CompletedSessionPage() {
   return (
-    <RequireUser>
+    <RequireStarted>
       <Suspense fallback={<AppLoadingOverlay />}>
         <CompletedSessionContent />
       </Suspense>
-    </RequireUser>
+    </RequireStarted>
   );
 }

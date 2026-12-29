@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { ACCOUNT_KEY } from '../src/core/identity/identity';
-import { TEST_USER } from './support';
+import { STARTED_KEY } from '../src/core/identity/identity';
 
-test('shows a recoverable storage error instead of signing out guarded routes', async ({
+test('shows a recoverable storage error instead of redirecting guarded routes', async ({
   page,
 }) => {
   await page.addInitScript(
@@ -22,7 +21,7 @@ test('shows a recoverable storage error instead of signing out guarded routes', 
         available = true;
       };
     },
-    { key: ACCOUNT_KEY, value: TEST_USER },
+    { key: STARTED_KEY, value: new Date().toISOString() },
   );
 
   await page.goto('./home/');

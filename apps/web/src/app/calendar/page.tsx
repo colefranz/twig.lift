@@ -2,11 +2,11 @@
 
 import { CalendarPage } from '../../components/calendar/CalendarPage';
 import { PageShell } from '../../components/screen/PageShell';
-import { RequireUser } from '../../components/screen/RequireUser';
+import { RequireStarted } from '../../components/screen/RequireStarted';
 
 export default function CalendarRoutePage() {
   return (
-    <RequireUser>
+    <RequireStarted>
       <CalendarPage
         renderPage={(page) => (
           <PageShell
@@ -19,6 +19,6 @@ export default function CalendarRoutePage() {
           </PageShell>
         )}
       />
-    </RequireUser>
+    </RequireStarted>
   );
 }

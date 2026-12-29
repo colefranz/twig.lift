@@ -2,12 +2,12 @@
 
 import { BackLink } from '../../components/screen/BackLink';
 import { PageShell } from '../../components/screen/PageShell';
-import { RequireUser } from '../../components/screen/RequireUser';
+import { RequireStarted } from '../../components/screen/RequireStarted';
 import { ActiveWorkout } from '../../components/session/ActiveWorkout';
 
 export default function ActivePage() {
   return (
-    <RequireUser>
+    <RequireStarted>
       <ActiveWorkout
         renderPage={(page) => (
           <PageShell
@@ -20,6 +20,6 @@ export default function ActivePage() {
           </PageShell>
         )}
       />
-    </RequireUser>
+    </RequireStarted>
   );
 }

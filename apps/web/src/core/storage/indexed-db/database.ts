@@ -1,5 +1,4 @@
 import {
-  accountRecordSchema,
   exerciseRecordSchema,
   workoutSessionSchema,
   workoutTemplateSchema,
@@ -13,17 +12,17 @@ import {
 } from '@branz/local-first/storage';
 
 export const DATABASE_NAME = 'twig-lift-db';
-export const DATABASE_VERSION = 1;
+export const DATABASE_VERSION = 2;
 
-export const ACCOUNTS_STORE = 'accounts';
 export const EXERCISES_STORE = 'exercises';
 export const WORKOUT_TEMPLATES_STORE = 'workoutTemplates';
 export const WORKOUT_SESSIONS_STORE = 'workoutSessions';
 
-export const ACCOUNTS_BY_NAME_KEY_INDEX = 'byNameKey';
 export const EXERCISES_BY_NAME_KEY_INDEX = 'byNameKey';
 export const WORKOUT_SESSIONS_BY_STATUS_INDEX = 'byStatus';
 export const WORKOUT_SESSIONS_BY_STARTED_INDEX = 'byStarted';
+
+const LEGACY_ACCOUNTS_STORE = 'accounts';
 
 export const GYM_STORES = [
   EXERCISES_STORE,
@@ -40,18 +39,6 @@ export interface AppDatabaseOptions {
 }
 
 const appDatabaseStores = {
-  accounts: {
-    keyPath: 'id',
-    indexes: [
-      {
-        name: ACCOUNTS_BY_NAME_KEY_INDEX,
-        keyPath: 'nameKey',
-        unique: true,
-      },
-    ],
-    parse: (value: unknown) => accountRecordSchema.parse(value),
-    validate: (value: unknown) => accountRecordSchema.parse(value),
-  },
   exercises: {
     keyPath: 'id',
     indexes: [
@@ -93,6 +80,14 @@ export function defineAppDatabase(databaseName = DATABASE_NAME) {
     name: databaseName,
     version: DATABASE_VERSION,
     stores: appDatabaseStores,
+    upgrade: ({ database, oldVersion }) => {
+      if (
+        oldVersion < 2 &&
+        database.objectStoreNames.contains(LEGACY_ACCOUNTS_STORE)
+      ) {
+        database.deleteObjectStore(LEGACY_ACCOUNTS_STORE);
+      }
+    },
   });
 }
 

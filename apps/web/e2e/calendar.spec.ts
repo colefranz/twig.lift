@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { formatMonthLabel, shiftMonth } from '../src/core/gym/session-calendar';
-import { openAsUser } from './support';
+import { openStarted } from './support';
 
 const EXERCISE_BENCH_ID = '11111111-1111-4111-8111-111111111111';
 const EXERCISE_SQUAT_ID = '22222222-2222-4222-8222-222222222222';
@@ -169,7 +169,7 @@ function buildCalendarFixture(now: Date) {
 }
 
 async function importSnapshot(page: Page, snapshot: unknown): Promise<void> {
-  await page.goto('./account/');
+  await page.goto('./settings/');
   await page.getByLabel('Import backup file').setInputFiles({
     name: 'backup.json',
     mimeType: 'application/json',
@@ -185,7 +185,7 @@ async function importSnapshot(page: Page, snapshot: unknown): Promise<void> {
 
 async function openCalendarWithFixture(page: Page) {
   const fixture = buildCalendarFixture(new Date());
-  await openAsUser(page);
+  await openStarted(page);
   await importSnapshot(page, fixture.snapshot);
   await expect(
     page.getByRole('heading', {

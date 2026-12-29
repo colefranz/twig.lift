@@ -8,7 +8,7 @@ import {
   writePendingShareCode,
 } from '../../core/share';
 import { useStorageFailure } from '../../hooks/useStorageFailure';
-import { useActiveUser } from '../../lib/auth';
+import { useStarted } from '../../lib/started';
 import { useStorageState } from '../../lib/storage/storage-context';
 import { AppLoadingOverlay } from '../AppLoadingOverlay';
 import { StorageErrorState } from '../StorageErrorState';
@@ -17,7 +17,7 @@ import { LoadingState } from '../screen/LoadingState';
 import type { RenderPage } from '../screen/page-model';
 import { SharedWorkoutBuilder } from './SharedWorkoutBuilder';
 
-type SignedOutOutcome =
+type UnstartedOutcome =
   | { readonly code: string; readonly status: 'redirecting' }
   | {
       readonly code: string;
@@ -35,15 +35,15 @@ export function SharedWorkoutEntry({
   renderPage,
 }: SharedWorkoutEntryProps) {
   const router = useRouter();
-  const user = useActiveUser();
+  const started = useStarted();
   const failure = useStorageFailure();
   const storageState = useStorageState();
   const storageReady = storageState.status === 'ready';
-  const signedOut = storageReady && user === null && !failure.isError;
-  const [outcome, setOutcome] = useState<SignedOutOutcome | null>(null);
+  const unstarted = storageReady && started === false && !failure.isError;
+  const [outcome, setOutcome] = useState<UnstartedOutcome | null>(null);
 
   useEffect(() => {
-    if (!signedOut) {
+    if (!unstarted) {
       return;
     }
     let cancelled = false;
@@ -54,7 +54,7 @@ export function SharedWorkoutEntry({
         }
         writePendingShareCode(code);
         setOutcome({ code, status: 'redirecting' });
-        router.replace('/onboarding');
+        router.replace('/');
       },
       (error: unknown) => {
         if (cancelled) {
@@ -70,7 +70,7 @@ export function SharedWorkoutEntry({
     return () => {
       cancelled = true;
     };
-  }, [signedOut, code, router]);
+  }, [unstarted, code, router]);
 
   if (failure.isError) {
     return (
@@ -83,13 +83,13 @@ export function SharedWorkoutEntry({
     );
   }
 
-  if (!storageReady || user === undefined) {
+  if (!storageReady || started === undefined) {
     return <AppLoadingOverlay />;
   }
 
-  if (user === null) {
+  if (started === false) {
     const current = outcome && outcome.code === code ? outcome : null;
-    return renderPage({ content: signedOutContent(current) });
+    return renderPage({ content: unstartedContent(current) });
   }
 
   return (
@@ -97,7 +97,7 @@ export function SharedWorkoutEntry({
   );
 }
 
-function signedOutContent(outcome: SignedOutOutcome | null) {
+function unstartedContent(outcome: UnstartedOutcome | null) {
   if (!outcome || outcome.status !== 'error') {
     return <LoadingState label="Opening shared workout" />;
   }

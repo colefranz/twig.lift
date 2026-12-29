@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAsUser } from './support';
+import { openStarted } from './support';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -44,7 +44,7 @@ test('serves the app offline after the service worker precaches the export', asy
   context,
   page,
 }) => {
-  await openAsUser(page);
+  await openStarted(page);
   const heading = page.getByRole('heading', {
     name: 'Workouts',
     level: 1,

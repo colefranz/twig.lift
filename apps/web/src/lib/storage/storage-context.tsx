@@ -9,15 +9,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { browserActiveAccount } from '../active-account';
 import {
   invalidatesGymOnSnapshotApplied,
   invalidatesGymOnWrite,
 } from './query-sync';
 import {
   StorageUnavailableError,
+  ensureStorageReady,
   getBrowserStorage,
-  prepareRuntime,
   type StorageRuntime,
 } from './runtime';
 
@@ -57,12 +56,7 @@ export function StorageProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         const runtime = getBrowserStorage();
-        await prepareRuntime(runtime, async (accounts) => {
-          if (cancelled) {
-            return;
-          }
-          await browserActiveAccount.start(accounts);
-        });
+        await ensureStorageReady(runtime);
         if (cancelled) {
           return;
         }
@@ -76,7 +70,6 @@ export function StorageProvider({ children }: { children: ReactNode }) {
         if (cancelled) {
           return;
         }
-        browserActiveAccount.fail();
         setState({
           status: 'error',
           message: storageErrorMessage(error),
@@ -89,7 +82,6 @@ export function StorageProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       unsubscribeWrites?.();
       unsubscribeApplied?.();
-      browserActiveAccount.dispose();
     };
   }, [attempt, queryClient, retry]);
 

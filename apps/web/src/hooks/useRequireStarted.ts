@@ -2,31 +2,31 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { shouldRedirectToLanding, useActiveUser } from '../lib/auth';
+import { shouldRedirectToLanding, useStarted } from '../lib/started';
 import { useStorageFailure } from './useStorageFailure';
 
-export interface UseRequireUserResult {
-  readonly user: string | null | undefined;
+export interface UseRequireStartedResult {
+  readonly started: boolean | undefined;
   readonly isLoading: boolean;
   readonly isError: boolean;
   readonly errorMessage: string | null;
   readonly retry: () => void;
 }
 
-export function useRequireUser(): UseRequireUserResult {
+export function useRequireStarted(): UseRequireStartedResult {
   const router = useRouter();
-  const user = useActiveUser();
+  const started = useStarted();
   const failure = useStorageFailure();
 
   useEffect(() => {
-    if (shouldRedirectToLanding(user, failure.isError)) {
+    if (shouldRedirectToLanding(started, failure.isError)) {
       router.replace('/');
     }
-  }, [failure.isError, user, router]);
+  }, [failure.isError, started, router]);
 
   return {
-    user,
-    isLoading: user === undefined,
+    started,
+    isLoading: started === undefined,
     isError: failure.isError,
     errorMessage: failure.message,
     retry: failure.retry,
