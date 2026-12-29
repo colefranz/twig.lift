@@ -7,7 +7,7 @@ A local-first, browser-only Next.js 16 static-export PWA for logging lifting wor
 - Next.js 16 App Router with `output: 'export'` and `trailingSlash: true`
 - React 19, MUI 9 + Emotion, Tailwind CSS 4 (mobile-first)
 - Zod 4 contracts (`@branz/contracts`) and TanStack Query 5
-- `@branz/local-first` for storage, settings, snapshot lifecycle, restore, and backup mechanisms
+- `@branz/local-first` for storage, settings, snapshot lifecycle, restore, backup, sync, and Gist mechanisms
 - Vitest unit/integration tests, Playwright E2E, Service Worker precache, web manifest
 
 ## Theme
@@ -31,7 +31,7 @@ Install with `npm ci`. The `@branz/contracts` `prepare` script builds its `dist`
 - `/active` logs the active session: working sets, drops, and exercise changes.
 - `/calendar` shows the completed-session month grid and day session picker.
 - `/calendar/session?id=<id>` shows a completed workout; the `id` query parameter is read with `useSearchParams` inside a `Suspense` boundary.
-- `/settings` manages backup/restore and transfer codes and shows install guidance.
+- `/settings` manages automatic backup, portable-file backup/restore, transfer codes, and install guidance.
 - App routes gate on the local started flag; unstarted users are redirected to `/`, except a valid `/create/?share=<code>` link, which stashes the code and routes to `/`.
 - IndexedDB database `twig-lift-db` version 2 stores `exercises`, `workoutTemplates`, and `workoutSessions`; version 1 databases are migrated by dropping the legacy `accounts` store.
 - Exercises have a unique `byNameKey` index.
@@ -47,13 +47,13 @@ Install with `npm ci`. The `@branz/contracts` `prepare` script builds its `dist`
 
 ## `@branz/local-first` dependency
 
-`@branz/local-first` is consumed from the `0.2.0` GitHub release tarball:
+`@branz/local-first` is consumed from the `0.3.0` GitHub release tarball:
 
 ```json
-"@branz/local-first": "https://github.com/colefranz/local-first/releases/download/0.2.0/branz-local-first-0.2.0.tgz"
+"@branz/local-first": "https://github.com/colefranz/local-first/releases/download/0.3.0/branz-local-first-0.3.0.tgz"
 ```
 
-The tarball contains the built `dist/`, so installs need no git dependency or SSH/HTTPS URL rewriting. It is package-schema-agnostic and provides storage, settings, snapshot lifecycle, restore, and backup mechanisms only. Domain logic, snapshot shape, storage schema, merge/redaction policy, restore messages, and React wiring stay app-owned in `@branz/contracts` and `apps/web/src/core`.
+The tarball contains the built `dist/`, so installs need no git dependency or SSH/HTTPS URL rewriting. It is package-schema-agnostic and provides storage, settings, snapshot lifecycle, restore, backup, sync, and Gist client mechanisms only. Domain logic, snapshot shape, storage schema, merge/redaction policy, restore messages, sync messages, connection settings, and React wiring stay app-owned in `@branz/contracts` and `apps/web/src`.
 
 ## Scripts
 
@@ -113,7 +113,8 @@ Playwright's web server builds the contracts and web export and starts the previ
 - `createSnapshotEngine` from `@branz/local-first/snapshot` owns export timestamping, validation-ceiling orchestration, staged parsing, apply ordering, and applied events; app callbacks in `core/snapshot/snapshot.ts` own schema, merge, key policy, and preview/outcome shapes.
 - `createRestoreController` owns restore state and stale-request protection; `hooks/useSnapshotRestore.ts` adapts it to React and `core/snapshot/restore-messages.ts` supplies app-owned messages and error mapping.
 - File and clipboard transports declare `carriesSecrets: true`. File backups download as `twig-lift-snapshot.json`; clipboard transport encodes snapshots as `twiglift1.` transfer codes.
-- `snapshot.keyPolicy.forTransport(snapshot, capability)` returns the snapshot unchanged when `carriesSecrets` is true. Otherwise it validates with `storageSnapshotSchema` (throwing `InvalidSnapshotError` on failure) and returns a fresh object containing only the exercise, template, and session schema fields, stripping unknown fields without mutating the input.
+- Automatic backup keeps an unlisted GitHub gist file named `twig-lift-snapshot.json` up to date using a pasted classic token with the `gist` scope. A merge runs when the app opens, and local changes are pushed automatically after a short pause. Failed sessions show **Retry**; there is no manual sync button. The connection is stored in `localStorage` under `twig-lift.gist-connection.v1`. Unlisted gists are not private: anyone with the link can read them.
+- `snapshot.keyPolicy.forTransport(snapshot, capability)` returns the snapshot unchanged when `carriesSecrets` is true. Otherwise it validates with `storageSnapshotSchema` (throwing `InvalidSnapshotError` on failure) and returns a fresh object containing only the exercise, template, and session schema fields, stripping unknown fields without mutating the input. Gist sync declares `carriesSecrets: false`.
 - Device settings and the started flag use `localStorage` and are excluded from snapshots.
 - Imported records dated in the future are rejected relative to a clock ceiling; rejected input leaves local data and emitted events unchanged.
 
@@ -124,6 +125,11 @@ Playwright's web server builds the contracts and web export and starts the previ
 - Never commit keys. Do not put secrets in `NEXT_PUBLIC_*` variables, which are public build-time values.
 - Wire client-side SDK calls (for example `@google/genai`) browser-only, in client components/effects; the static export has no server route to proxy secrets.
 
-## Sync extension point
+## Sync
 
-There is no built-in sync or backend. Use the headless `reconcile` primitive (`snapshot.reconcile(local, incoming)`) to merge snapshots: it unions records by ID, keeps the newest `updatedAt`, prefers a tombstone on timestamp ties, then breaks remaining ties by canonical JSON lexicographic order. Reconcile retains only the most recently started active session and takes the later `exportedAt`. Applying a remote snapshot replaces the gym stores with `origin: 'remote'` and emits a single `SnapshotAppliedEvent`; providers subscribe once and invalidate caches. Local writes invalidate through `onWrite`, which reacts only to `origin === 'local'`. Any future sync adapter should use these storage ports and primitives without depending on React.
+`@branz/local-first/sync` and `@branz/local-first/gist` own the sync session and Gist client mechanics. Optional automatic backup is configured in **Settings → Backup & Restore → Automatic backup**.
+
+- Catch-up reads the remote snapshot, reconciles it with local data, writes a merged remote when needed, and applies the result locally without marking local changes.
+- `SnapshotService.reconcile` unions records by ID, keeps the newest `updatedAt`, prefers a tombstone on timestamp ties, then breaks remaining ties by canonical JSON lexicographic order. Reconcile retains only the most recently started active session and takes the later `exportedAt`.
+- `Storage.onWrite` forwards only `origin === 'local'` writes to the sync session, which schedules a debounced push. Remote applies use `origin: 'remote'` and emit a single `SnapshotAppliedEvent`; providers subscribe once and invalidate caches.
+- `core/snapshot/sync-port.ts` adapts the app snapshot service to the package sync port. `lib/sync` owns the connection store (`twig-lift.gist-connection.v1`), app-owned error messages, and the browser controller.

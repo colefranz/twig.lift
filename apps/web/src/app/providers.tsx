@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { SettingsProvider } from '../lib/settings/settings-context';
 import { StorageProvider } from '../lib/storage/storage-context';
+import { SyncProvider } from '../lib/sync/sync-context';
 import { theme } from './theme';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -22,7 +23,9 @@ export function Providers({ children }: { children: ReactNode }) {
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <StorageProvider>
-          <SettingsProvider>{children}</SettingsProvider>
+          <SyncProvider>
+            <SettingsProvider>{children}</SettingsProvider>
+          </SyncProvider>
         </StorageProvider>
       </ThemeProvider>
     </QueryClientProvider>

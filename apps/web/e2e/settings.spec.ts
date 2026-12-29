@@ -12,6 +12,8 @@ test('opens settings from the primary navigation and shows backup controls', asy
   await expect(
     page.getByRole('heading', { name: 'Settings', level: 1 }),
   ).toBeVisible();
+  await openBackupSection(page, 'Automatic backup');
+  await expect(page.getByLabel('GitHub token')).toBeVisible();
   await openBackupSection(page, 'Portable file');
   await expect(
     page.getByRole('button', { name: 'Export backup' }),

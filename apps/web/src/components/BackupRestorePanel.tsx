@@ -14,6 +14,7 @@ import { useSnapshotRestore } from '../hooks/useSnapshotRestore';
 import { useStorageState } from '../lib/storage/storage-context';
 import { BackupCard } from './BackupCard';
 import { DataBackupSection } from './DataBackupSection';
+import { GistSyncSection } from './GistSyncSection';
 import { RestoreSnapshotDialog } from './RestoreSnapshotDialog';
 import { TransferImportSection } from './TransferImportSection';
 
@@ -109,6 +110,12 @@ export function BackupRestorePanel() {
       ) : null}
       <BackupCard
         sections={[
+          {
+            id: 'automatic-backup',
+            title: 'Automatic backup',
+            summary: 'Updates on its own after a one-time GitHub setup.',
+            content: <GistSyncSection />,
+          },
           {
             id: 'portable-file',
             title: 'Portable file',
