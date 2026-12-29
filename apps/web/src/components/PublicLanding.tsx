@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Box,
   Button,
   Card,
   CardContent,
@@ -11,8 +10,8 @@ import {
 } from '@mui/material';
 import { useRouter } from 'next/navigation';
 import { pendingSharedWorkoutPath } from '../core/share';
-import { withBasePath } from '../lib/base-path';
 import { startApp } from '../lib/started';
+import { BrandMark } from './BrandMark';
 
 const FEATURES = [
   {
@@ -42,14 +41,7 @@ export function PublicLanding() {
   return (
     <Container maxWidth="sm" sx={{ py: 6 }}>
       <Stack spacing={3} sx={{ alignItems: 'center', textAlign: 'center' }}>
-        <Box
-          component="img"
-          src={withBasePath('/icons/icon-192.png')}
-          alt="twig.lift"
-          width={96}
-          height={96}
-          sx={{ borderRadius: 4, border: 1, borderColor: 'divider' }}
-        />
+        <BrandMark size={96} />
         <Typography component="h1" variant="h5" sx={{ fontWeight: 600 }}>
           Welcome to twig.lift
         </Typography>

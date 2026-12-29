@@ -1,22 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" fill="#12110F" />
-  <g stroke="#9b6633" stroke-linecap="butt" stroke-linejoin="miter" fill="none">
-    <line x1="198" y1="322" x2="152" y2="428" stroke-width="20" />
-    <polyline points="198,322 246,368 272,428" stroke-width="20" />
-    <polyline points="198,322 190,298 286,162" stroke-width="22" />
-    <line x1="190" y1="298" x2="146" y2="274" stroke-width="14" />
-    <line x1="258" y1="212" x2="312" y2="246" stroke-width="14" />
+  <rect width="512" height="512" fill="#1b2a20" />
+  <g stroke="#9c6b3c" stroke-linecap="butt" stroke-linejoin="miter" fill="none">
+    <line x1="198" y1="322" x2="152" y2="428" stroke-width="18" />
+    <polyline points="198,322 246,368 272,428" stroke-width="18" />
+    <polyline points="198,322 190,298 286,162" stroke-width="18" />
+    <line x1="190" y1="298" x2="146" y2="274" stroke-width="10" />
+    <line x1="258" y1="212" x2="312" y2="246" stroke-width="12" />
     <polyline points="236,232 178,200 158,120" stroke-width="18" />
     <polyline points="258,204 322,192 354,120" stroke-width="18" />
   </g>
-  <g fill="#89c964">
-    <ellipse cx="128" cy="260" rx="44" ry="18" transform="rotate(20 128 260)" />
-    <ellipse cx="338" cy="236" rx="50" ry="20" transform="rotate(-28 338 236)" />
+  <g fill="#86c46a">
+    <ellipse cx="128" cy="262" rx="46" ry="18" transform="rotate(20 128 262)" />
+    <ellipse cx="342" cy="240" rx="52" ry="20" transform="rotate(-25 342 240)" />
   </g>
   <g fill="#8f989e">
     <rect x="64" y="130" width="384" height="18" />
   </g>
-  <g fill="#9b6633">
+  <g fill="#9c6b3c">
     <rect x="86" y="122" width="10" height="34" />
     <rect x="416" y="122" width="10" height="34" />
   </g>

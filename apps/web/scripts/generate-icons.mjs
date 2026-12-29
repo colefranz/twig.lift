@@ -2,7 +2,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { themeColors } from '../src/lib/theme-colors.ts';
 
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -21,13 +20,13 @@ function hexToRgb(hex) {
 }
 
 const PALETTE = {
-  background: themeColors.canvas,
-  stroke: '#9b6633',
-  leaf: '#89c964',
+  background: '#1b2a20',
+  stroke: '#9c6b3c',
+  leaf: '#86c46a',
   bar: '#8f989e',
   plate: '#5b646b',
   plateInner: '#7d878f',
-  collar: '#9b6633',
+  collar: '#9c6b3c',
 };
 
 const CRC_TABLE = new Uint32Array(256).map((_, index) => {
@@ -124,7 +123,7 @@ const LAYERS = [
   {
     color: PALETTE.stroke,
     shapes: [
-      { type: 'segment', from: [198, 322], to: [152, 428], width: 20 },
+      { type: 'segment', from: [198, 322], to: [152, 428], width: 18 },
       {
         type: 'polyline',
         points: [
@@ -132,7 +131,7 @@ const LAYERS = [
           [246, 368],
           [272, 428],
         ],
-        width: 20,
+        width: 18,
       },
       {
         type: 'polyline',
@@ -141,10 +140,10 @@ const LAYERS = [
           [190, 298],
           [286, 162],
         ],
-        width: 22,
+        width: 18,
       },
-      { type: 'segment', from: [190, 298], to: [146, 274], width: 14 },
-      { type: 'segment', from: [258, 212], to: [312, 246], width: 14 },
+      { type: 'segment', from: [190, 298], to: [146, 274], width: 10 },
+      { type: 'segment', from: [258, 212], to: [312, 246], width: 12 },
       {
         type: 'polyline',
         points: [
@@ -168,8 +167,8 @@ const LAYERS = [
   {
     color: PALETTE.leaf,
     shapes: [
-      { type: 'ellipse', cx: 128, cy: 260, rx: 44, ry: 18, rotate: 20 },
-      { type: 'ellipse', cx: 338, cy: 236, rx: 50, ry: 20, rotate: -28 },
+      { type: 'ellipse', cx: 128, cy: 262, rx: 46, ry: 18, rotate: 20 },
+      { type: 'ellipse', cx: 342, cy: 240, rx: 52, ry: 20, rotate: -25 },
     ],
   },
   {

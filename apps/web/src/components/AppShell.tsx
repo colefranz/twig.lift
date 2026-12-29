@@ -23,6 +23,7 @@ import {
 } from '../lib/safe-area';
 import { useStarted } from '../lib/started';
 import { CalendarIcon, HomeIcon, SettingsIcon } from './AppIcons';
+import { BrandMark } from './BrandMark';
 
 const NAV_ITEMS = [
   { href: '/home', label: 'Home', icon: <HomeIcon /> },
@@ -87,11 +88,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               href="/info"
               sx={{
                 alignItems: 'center',
+                gap: 1,
                 color: 'primary.main',
                 textDecoration: 'none',
                 '&:hover': { color: 'primary.light' },
               }}
             >
+              <BrandMark size={26} alt="" />
               <Typography variant="h6" sx={{ fontWeight: 700 }}>
                 twig.lift
               </Typography>
