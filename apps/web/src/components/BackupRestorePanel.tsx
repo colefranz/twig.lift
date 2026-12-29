@@ -12,6 +12,7 @@ import {
 import { useSnapshotExport } from '../hooks/useSnapshotExport';
 import { useSnapshotRestore } from '../hooks/useSnapshotRestore';
 import { useStorageState } from '../lib/storage/storage-context';
+import { BackupCard } from './BackupCard';
 import { DataBackupSection } from './DataBackupSection';
 import { RestoreSnapshotDialog } from './RestoreSnapshotDialog';
 import { TransferImportSection } from './TransferImportSection';
@@ -106,28 +107,48 @@ export function BackupRestorePanel() {
       {!restore.error && displayedNotice ? (
         <Alert severity="success">{displayedNotice}</Alert>
       ) : null}
-      <DataBackupSection
-        busy={isBusy}
-        isExporting={exportState.exportingAction === 'backup'}
-        onExport={() => {
-          void exportBackup();
-        }}
-        onImportFile={(file) => {
-          void stageFile(file);
-        }}
-      />
-      <TransferImportSection
-        busy={isBusy}
-        isCopying={exportState.exportingAction === 'copy'}
-        onCopy={() => {
-          void copyTransferCode();
-        }}
-        onRestoreCode={(code) => {
-          void stageTransferCode(code);
-        }}
-        onPaste={() => {
-          void pasteTransferCode();
-        }}
+      <BackupCard
+        sections={[
+          {
+            id: 'portable-file',
+            title: 'Portable file',
+            summary:
+              'Export or import a JSON copy you own. Useful for manually backing up or restoring your data safely.',
+            content: (
+              <DataBackupSection
+                busy={isBusy}
+                isExporting={exportState.exportingAction === 'backup'}
+                onExport={() => {
+                  void exportBackup();
+                }}
+                onImportFile={(file) => {
+                  void stageFile(file);
+                }}
+              />
+            ),
+          },
+          {
+            id: 'transfer-code',
+            title: 'Transfer code',
+            summary:
+              'Copy or paste a transfer code to move workout data to another device.',
+            content: (
+              <TransferImportSection
+                busy={isBusy}
+                isCopying={exportState.exportingAction === 'copy'}
+                onCopy={() => {
+                  void copyTransferCode();
+                }}
+                onRestoreCode={(code) => {
+                  void stageTransferCode(code);
+                }}
+                onPaste={() => {
+                  void pasteTransferCode();
+                }}
+              />
+            ),
+          },
+        ]}
       />
       <RestoreSnapshotDialog
         open={restore.staged !== null}

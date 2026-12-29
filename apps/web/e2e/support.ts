@@ -33,6 +33,16 @@ export async function openAsUser(
   await page.goto(path);
 }
 
+export async function openBackupSection(
+  page: Page,
+  title: string,
+): Promise<void> {
+  const toggle = page.getByRole('button', { name: new RegExp(`^${title}`) });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click();
+  }
+}
+
 export async function waitForAppReady(page: Page): Promise<void> {
   await page.waitForFunction(
     () => document.querySelector('[role="status"][aria-busy="true"]') === null,

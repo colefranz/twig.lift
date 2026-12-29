@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { BUILT_IN_EXERCISES } from '../src/core/gym/seed';
-import { openAsUser, readStoredAccounts } from './support';
+import { openAsUser, openBackupSection, readStoredAccounts } from './support';
 
 const SEEDED_EXERCISE_COUNT = BUILT_IN_EXERCISES.length;
 const IMPORTED_EXERCISE_ID = '11111111-1111-4111-8111-111111111111';
@@ -73,6 +73,7 @@ const IMPORTED_SUMMARY =
   'Incoming backup: 1 exercise (1 custom), 1 template, 1 active and 0 completed sessions.';
 
 async function importBackupFile(page: Page, snapshot: unknown) {
+  await openBackupSection(page, 'Portable file');
   await page.getByLabel('Import backup file').setInputFiles({
     name: 'backup.json',
     mimeType: 'application/json',
@@ -82,6 +83,7 @@ async function importBackupFile(page: Page, snapshot: unknown) {
 
 async function exportSnapshot(page: Page) {
   await page.goto('./account/');
+  await openBackupSection(page, 'Portable file');
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup' }).click();
   const download = await downloadPromise;
@@ -154,6 +156,7 @@ test('exports a backup and restores it after local changes', async ({
   expect(await readStoredAccounts(page)).toEqual(initialAccounts);
 
   await page.reload();
+  await openBackupSection(page, 'Portable file');
   await expect(
     page.getByRole('button', { name: 'Export backup' }),
   ).toBeVisible();
@@ -185,6 +188,7 @@ test('copies and restores a transfer code through the clipboard', async ({
   });
 
   await page.goto('./account/');
+  await openBackupSection(page, 'Transfer code');
   const codeField = page.getByRole('textbox', { name: 'Transfer code' });
   const restoreCodeButton = page.getByRole('button', { name: 'Restore code' });
   const pasteButton = page.getByRole('button', {
@@ -213,6 +217,7 @@ test('copies and restores a transfer code through the clipboard', async ({
   await dialog.getByRole('button', { name: 'Replace data' }).click();
   await expect(dialog).toBeHidden();
 
+  await openBackupSection(page, 'Transfer code');
   await pasteButton.click();
   await expect(dialog).toBeVisible();
   await expect(
@@ -234,6 +239,7 @@ test('reports friendly errors for invalid backup files without opening the dialo
   page,
 }) => {
   await openAsUser(page, './account/');
+  await openBackupSection(page, 'Portable file');
   await expect(
     page.getByRole('button', { name: 'Export backup' }),
   ).toBeVisible();
@@ -293,10 +299,12 @@ test('disables transfer controls while a backup import is staging', async ({
   const restoreCodeButton = page.getByRole('button', { name: 'Restore code' });
   const codeField = page.getByRole('textbox', { name: 'Transfer code' });
 
+  await openBackupSection(page, 'Transfer code');
   await expect(copyButton).toBeVisible();
   await codeField.fill('twiglift1.pending');
   await expect(restoreCodeButton).toBeEnabled();
 
+  await openBackupSection(page, 'Portable file');
   await page.evaluate(() => {
     (
       window as unknown as { __backupReadGate: { hold: boolean } }
@@ -314,6 +322,8 @@ test('disables transfer controls while a backup import is staging', async ({
 
   await expect(exportButton).toBeDisabled();
   await expect(importButton).toBeDisabled();
+
+  await openBackupSection(page, 'Transfer code');
   await expect(copyButton).toBeDisabled();
   await expect(pasteButton).toBeDisabled();
   await expect(restoreCodeButton).toBeDisabled();
@@ -339,8 +349,11 @@ test('disables transfer controls while a backup import is staging', async ({
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
-  await expect(exportButton).toBeEnabled();
   await expect(copyButton).toBeEnabled();
   await expect(codeField).toBeEnabled();
   await expect(restoreCodeButton).toBeEnabled();
+
+  await openBackupSection(page, 'Portable file');
+  await expect(exportButton).toBeEnabled();
+  await expect(importButton).toBeEnabled();
 });

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   openAsUser,
+  openBackupSection,
   putStoredAccount,
   readStoredAccounts,
   TEST_USER,
@@ -73,15 +74,44 @@ test('shows a friendly error when renaming to an existing account name', async (
   );
 });
 
+test('opens one backup accordion at a time', async ({ page }) => {
+  await openAsUser(page, './account/');
+
+  const portable = page.getByRole('button', { name: /Portable file/ });
+  const transfer = page.getByRole('button', { name: /^Transfer code/ });
+
+  await expect(portable).toHaveAttribute('aria-expanded', 'false');
+  await expect(transfer).toHaveAttribute('aria-expanded', 'false');
+
+  await portable.click();
+  await expect(portable).toHaveAttribute('aria-expanded', 'true');
+  await expect(
+    page.getByRole('button', { name: 'Export backup' }),
+  ).toBeVisible();
+
+  await transfer.click();
+  await expect(transfer).toHaveAttribute('aria-expanded', 'true');
+  await expect(portable).toHaveAttribute('aria-expanded', 'false');
+  await expect(
+    page.getByRole('button', { name: 'Export backup' }),
+  ).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: 'Copy transfer code' }),
+  ).toBeVisible();
+});
+
 test('shows backup controls on the account page only', async ({ page }) => {
   await openAsUser(page, './account/');
 
+  await openBackupSection(page, 'Portable file');
   await expect(
     page.getByRole('button', { name: 'Export backup' }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Import backup' }),
   ).toBeVisible();
+
+  await openBackupSection(page, 'Transfer code');
   await expect(
     page.getByRole('button', { name: 'Copy transfer code' }),
   ).toBeVisible();
