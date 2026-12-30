@@ -19,8 +19,8 @@ export function PageShell({
 }: PageShellProps) {
   return (
     <>
-      <ScreenToolbar leading={leading} title={title} actions={actions} />
-      <Container maxWidth="sm" sx={{ py: 3 }}>
+      <Container maxWidth="sm" sx={{ py: 2, px: 2 }}>
+        <ScreenToolbar leading={leading} title={title} actions={actions} />
         {children}
       </Container>
       {overlays}

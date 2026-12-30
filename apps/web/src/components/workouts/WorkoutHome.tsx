@@ -13,17 +13,23 @@ import {
 } from '@mui/material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActiveSessionExistsError,
   GymNotFoundError,
 } from '../../core/gym/errors';
+import {
+  buildWeeklyActivity,
+  suggestNextTemplate,
+  summarizeTemplateHistory,
+} from '../../core/gym';
 import {
   useSoftDeleteTemplate,
   useStartSession,
 } from '../../hooks/useGymCommands';
 import {
   useActiveSession,
+  useCompletedSessions,
   useExercises,
   useWorkoutTemplates,
 } from '../../hooks/useGymQueries';
@@ -36,6 +42,7 @@ import { ErrorPanel } from '../screen/ErrorPanel';
 import { LoadingState } from '../screen/LoadingState';
 import type { RenderPage } from '../screen/page-model';
 import { CancelWorkoutDialog } from '../session/CancelWorkoutDialog';
+import { WeeklyActivityStrip } from '../WeeklyActivityStrip';
 import { DeleteWorkoutDialog } from './DeleteWorkoutDialog';
 import { StartConflictDialog } from './StartConflictDialog';
 import { WorkoutCard } from './WorkoutCard';
@@ -43,6 +50,7 @@ import { WorkoutCard } from './WorkoutCard';
 type TemplateState = WorkoutTemplate | null;
 
 const EMPTY_TEMPLATES: readonly WorkoutTemplate[] = [];
+const EMPTY_SESSIONS: readonly WorkoutSession[] = [];
 
 interface ResumeBannerProps {
   readonly session: WorkoutSession;
@@ -128,10 +136,12 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   const activeQuery = useActiveSession();
   const templatesQuery = useWorkoutTemplates();
   const exercisesQuery = useExercises();
+  const completedSessionsQuery = useCompletedSessions();
   const startSession = useStartSession();
   const softDeleteTemplate = useSoftDeleteTemplate();
   const sessionQueue = useSessionCommandQueue();
   const templates = templatesQuery.data ?? EMPTY_TEMPLATES;
+  const completedSessions = completedSessionsQuery.data ?? EMPTY_SESSIONS;
   const shareWorkout = useShareWorkout(templates, exercisesQuery.data);
   const [startTarget, setStartTarget] = useState<TemplateState>(null);
   const [conflictError, setConflictError] = useState<string | null>(null);
@@ -141,9 +151,33 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const activeSession = activeQuery.data ?? null;
-  const isQueryPending = activeQuery.isPending || templatesQuery.isPending;
+  const now = new Date();
+  const templateSummaries = useMemo(
+    () => summarizeTemplateHistory(templates, completedSessions),
+    [templates, completedSessions],
+  );
+  const exerciseNamesById = useMemo(
+    () =>
+      new Map(
+        (exercisesQuery.data ?? []).map(
+          (exercise) => [exercise.id, exercise.name] as const,
+        ),
+      ),
+    [exercisesQuery.data],
+  );
+  const weeklyActivity = buildWeeklyActivity(completedSessions, now);
+  const suggestedTemplateId = activeSession
+    ? null
+    : suggestNextTemplate(templates, templateSummaries);
+  const isQueryPending =
+    activeQuery.isPending ||
+    templatesQuery.isPending ||
+    completedSessionsQuery.isPending;
   const isQueryError =
-    activeQuery.isError || templatesQuery.isError || exercisesQuery.isError;
+    activeQuery.isError ||
+    templatesQuery.isError ||
+    exercisesQuery.isError ||
+    completedSessionsQuery.isError;
 
   const openConflict = (template: WorkoutTemplate) => {
     setConflictError(null);
@@ -294,6 +328,7 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
                   void activeQuery.refetch();
                   void templatesQuery.refetch();
                   void exercisesQuery.refetch();
+                  void completedSessionsQuery.refetch();
                 }}
                 back={{ href: '/home', label: 'Back to home' }}
               />
@@ -309,6 +344,9 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
                 {actionError ? (
                   <Alert severity="error">{actionError}</Alert>
                 ) : null}
+                {completedSessions.length > 0 ? (
+                  <WeeklyActivityStrip activity={weeklyActivity} />
+                ) : null}
                 {templates.length === 0 ? (
                   <EmptyState />
                 ) : (
@@ -317,6 +355,12 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
                       <WorkoutCard
                         key={template.id}
                         template={template}
+                        summary={templateSummaries.get(template.id)}
+                        exerciseNames={template.exerciseIds
+                          .map((id) => exerciseNamesById.get(id))
+                          .filter((name): name is string => name !== undefined)}
+                        suggested={template.id === suggestedTemplateId}
+                        now={now}
                         startDisabled={startSession.isPending}
                         shareDisabled={
                           !shareWorkout.canShare(template.id) ||

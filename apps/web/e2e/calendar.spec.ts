@@ -202,11 +202,12 @@ async function openCalendarWithFixture(page: Page) {
   const fixture = buildCalendarFixture(new Date());
   await openStarted(page);
   await importSnapshot(page, fixture.snapshot);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
   await expect(
     page.getByRole('heading', {
       name: formatMonthLabel(fixture.now.getFullYear(), fixture.now.getMonth()),
       exact: true,
-      level: 1,
+      level: 2,
     }),
   ).toBeVisible();
   return fixture;
@@ -227,7 +228,7 @@ async function goToPreviousMonth(
     page.getByRole('heading', {
       name: formatMonthLabel(previous.year, previous.monthIndex),
       exact: true,
-      level: 1,
+      level: 2,
     }),
   ).toBeVisible();
   return previous;
@@ -271,7 +272,7 @@ test('navigates months and marks today', async ({ page }) => {
     page.getByRole('heading', {
       name: formatMonthLabel(fixture.now.getFullYear(), fixture.now.getMonth()),
       exact: true,
-      level: 1,
+      level: 2,
     }),
   ).toBeVisible();
   const todayCell = page.locator('[aria-current="date"]');
@@ -377,7 +378,7 @@ test('renders an empty month without interactive days', async ({ page }) => {
 
   const emptyLabel = formatMonthLabel(emptyCursor.year, emptyCursor.monthIndex);
   await expect(
-    page.getByRole('heading', { name: emptyLabel, exact: true, level: 1 }),
+    page.getByRole('heading', { name: emptyLabel, exact: true, level: 2 }),
   ).toBeVisible();
   const grid = page.getByRole('grid', { name: emptyLabel, exact: true });
   await expect(grid).toBeVisible();

@@ -81,29 +81,36 @@ export function CalendarPage({ renderPage }: CalendarPageProps) {
   };
 
   return renderPage({
-    leading: (
-      <IconButton
-        aria-label="Previous month"
-        color="secondary"
-        onClick={showPreviousMonth}
-        sx={{ minWidth: 44, minHeight: 44 }}
-      >
-        <ChevronLeftIcon fontSize="small" />
-      </IconButton>
-    ),
-    title: formatMonthLabel(cursor.year, cursor.monthIndex),
-    actions: (
-      <IconButton
-        aria-label="Next month"
-        color="secondary"
-        onClick={showNextMonth}
-        sx={{ minWidth: 44, minHeight: 44 }}
-      >
-        <ChevronRightIcon fontSize="small" />
-      </IconButton>
-    ),
     content: (
-      <>
+      <Stack spacing={2}>
+        <Stack
+          direction="row"
+          sx={{
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1,
+          }}
+        >
+          <IconButton
+            aria-label="Previous month"
+            color="secondary"
+            onClick={showPreviousMonth}
+            sx={{ minWidth: 44, minHeight: 44 }}
+          >
+            <ChevronLeftIcon fontSize="small" />
+          </IconButton>
+          <Typography component="h2" variant="h6" sx={{ fontWeight: 600 }}>
+            {formatMonthLabel(cursor.year, cursor.monthIndex)}
+          </Typography>
+          <IconButton
+            aria-label="Next month"
+            color="secondary"
+            onClick={showNextMonth}
+            sx={{ minWidth: 44, minHeight: 44 }}
+          >
+            <ChevronRightIcon fontSize="small" />
+          </IconButton>
+        </Stack>
         {storageState.status === 'error' ? (
           <ErrorPanel
             message={storageState.message}
@@ -122,7 +129,7 @@ export function CalendarPage({ renderPage }: CalendarPageProps) {
         {storageState.status === 'ready' &&
         !loading &&
         !sessionsQuery.isError ? (
-          <Stack spacing={2}>
+          <>
             <CalendarMonthGrid
               cursor={cursor}
               grid={grid}
@@ -132,9 +139,9 @@ export function CalendarPage({ renderPage }: CalendarPageProps) {
               onSelectDay={handleSelectDay}
             />
             {!sessionsQuery.data?.length ? <EmptyState /> : null}
-          </Stack>
+          </>
         ) : null}
-      </>
+      </Stack>
     ),
     overlays:
       pickerOpen && pickerDayKey !== null ? (

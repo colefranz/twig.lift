@@ -11,15 +11,15 @@ import {
   type MonthCursor,
   type MonthGridDay,
 } from '../../core/gym';
-import { workoutColors } from '../../lib/theme-colors';
+import {
+  MAX_WORKOUT_INDICATORS,
+  WorkoutColorIndicators,
+  workoutIndicatorPaddingBottom,
+} from '../WorkoutColorIndicators';
 import { formatDayWorkoutLabel } from './day-label';
 import { sessionHref } from './session-href';
 
 const DAYS_IN_WEEK = 7;
-const MAX_INDICATORS = 2;
-const INDICATOR_HEIGHT = 0.75;
-const INDICATOR_GAP = 0.125;
-const INDICATOR_BOTTOM = 1;
 
 const WEEKDAY_LABELS = Array.from({ length: DAYS_IN_WEEK }, (_, index) =>
   new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(
@@ -90,11 +90,9 @@ function tileRootStyles({
       ? primary
       : theme.palette.divider;
   const backgroundColor = theme.palette.background.paper;
-  const indicatorRows = multi ? MAX_INDICATORS : 1;
+  const indicatorRows = multi ? MAX_WORKOUT_INDICATORS : 1;
   const paddingBottom = hasSessions
-    ? INDICATOR_BOTTOM +
-      indicatorRows * INDICATOR_HEIGHT +
-      (indicatorRows - 1) * INDICATOR_GAP
+    ? workoutIndicatorPaddingBottom(indicatorRows)
     : 0.25;
 
   return {
@@ -152,25 +150,6 @@ const DayNumber = styled('span', {
   }),
 );
 
-const Indicators = styled('span')(({ theme }) => ({
-  position: 'absolute',
-  left: 0,
-  right: 0,
-  bottom: theme.spacing(INDICATOR_BOTTOM),
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: theme.spacing(INDICATOR_GAP),
-  pointerEvents: 'none',
-}));
-
-const Indicator = styled('span')(({ theme }) => ({
-  width: theme.spacing(2.5),
-  height: theme.spacing(INDICATOR_HEIGHT),
-  borderRadius: theme.shape.borderRadius,
-}));
-
 export interface CalendarMonthGridProps {
   readonly cursor: MonthCursor;
   readonly grid: readonly MonthGridDay[];
@@ -196,17 +175,7 @@ function DayTileContent({
       <DayNumber hasSessions={hasSessions} isToday={isToday}>
         {dayOfMonth}
       </DayNumber>
-      {hasSessions ? (
-        <Indicators aria-hidden="true">
-          {sessionColors.slice(0, MAX_INDICATORS).map((color, index) => (
-            <Indicator
-              key={index}
-              data-workout-color={color}
-              style={{ backgroundColor: workoutColors[color].main }}
-            />
-          ))}
-        </Indicators>
-      ) : null}
+      {hasSessions ? <WorkoutColorIndicators colors={sessionColors} /> : null}
     </>
   );
 }

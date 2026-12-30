@@ -11,6 +11,10 @@ export interface ScreenToolbarProps {
 }
 
 export function ScreenToolbar({ leading, title, actions }: ScreenToolbarProps) {
+  if (!leading && !title && !actions) {
+    return null;
+  }
+
   return (
     <Box
       sx={{
@@ -18,16 +22,13 @@ export function ScreenToolbar({ leading, title, actions }: ScreenToolbarProps) {
         top: APP_HEADER_TOP,
         zIndex: (theme) => theme.zIndex.appBar - 1,
         backgroundColor: 'background.default',
-        borderBottom: 1,
-        borderColor: 'divider',
+        mb: 2,
       }}
     >
       <Stack
         direction="row"
         sx={{
-          maxWidth: 600,
-          mx: 'auto',
-          px: 2,
+          width: '100%',
           minHeight: 56,
           alignItems: 'center',
           justifyContent: 'space-between',

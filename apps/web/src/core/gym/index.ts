@@ -9,5 +9,7 @@ export * from './session-calendar';
 export * from './session-format';
 export * from './set-prefill';
 export * from './template-draft';
+export * from './template-history';
 export * from './transitions';
+export * from './weekly-activity';
 export * from './workout-color';
