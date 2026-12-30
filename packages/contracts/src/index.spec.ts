@@ -44,6 +44,7 @@ function activeSession(id: string, exerciseEntryId: string, setId: string) {
     status: 'active' as const,
     startedAt: TIMESTAMP,
     completedAt: null,
+    deletedAt: null,
     updatedAt: TIMESTAMP,
     exercises: [
       {
@@ -127,6 +128,7 @@ describe('storageSnapshotSchema', () => {
         {
           ...snapshot.workoutSessions[0]!,
           color: undefined,
+          deletedAt: undefined,
           exercises: snapshot.workoutSessions[0]!.exercises.map(
             (sessionExercise) => ({
               ...sessionExercise,
@@ -155,6 +157,7 @@ describe('storageSnapshotSchema', () => {
     expect(parsed.workoutSessions[0]!.color).toBe(
       workoutColorFromName('Push day'),
     );
+    expect(parsed.workoutSessions[0]!.deletedAt).toBeNull();
   });
 
   it('rejects unsupported versions and legacy item snapshots', () => {

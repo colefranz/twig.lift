@@ -40,6 +40,7 @@ function activeSession(
     status: 'active',
     startedAt: TIMESTAMP,
     completedAt: null,
+    deletedAt: null,
     updatedAt: TIMESTAMP,
     exercises: [
       {

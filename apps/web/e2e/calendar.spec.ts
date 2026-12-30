@@ -101,6 +101,16 @@ function buildCalendarFixture(now: Date) {
             },
           ],
         },
+        ...(id === SINGLE_SESSION_ID
+          ? [
+              {
+                id: '33333333-3333-4333-8333-333333333339',
+                exerciseId: EXERCISE_SQUAT_ID,
+                trackingType: 'weight_reps',
+                sets: [],
+              },
+            ]
+          : []),
       ],
     };
   };
@@ -301,6 +311,42 @@ test('opens a single-workout day directly', async ({ page }) => {
       level: 1,
     }),
   ).toBeVisible();
+  await expect(page.getByText('Bench Press', { exact: true })).toBeVisible();
+  await expect(page.getByText('Squat', { exact: true })).toHaveCount(0);
+});
+
+test('deletes a completed workout from its detail page', async ({ page }) => {
+  const fixture = await openCalendarWithFixture(page);
+  await goToPreviousMonth(page, fixture.now);
+
+  await page
+    .getByRole('link', {
+      name: formatDayWorkoutLabel(fixture.single.date, 1),
+      exact: true,
+    })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(`.*/calendar/session/?\\?id=${fixture.single.id}$`),
+  );
+
+  await page
+    .getByRole('button', { name: 'Delete session', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Delete session?');
+  await dialog
+    .getByRole('button', { name: 'Delete session', exact: true })
+    .click();
+
+  await expect(page).toHaveURL(/.*\/calendar\/?$/);
+  await goToPreviousMonth(page, fixture.now);
+  await expect(
+    page.getByRole('link', {
+      name: formatDayWorkoutLabel(fixture.single.date, 1),
+      exact: true,
+    }),
+  ).toHaveCount(0);
 });
 
 test('opens the picker for a multi-workout day', async ({ page }) => {

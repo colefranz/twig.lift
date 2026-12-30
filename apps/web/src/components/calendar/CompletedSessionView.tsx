@@ -1,17 +1,26 @@
 'use client';
 
-import type { ExerciseRecord, WorkoutSession } from '@branz/contracts';
-import { Stack, Typography } from '@mui/material';
-import type { ReactNode } from 'react';
+import {
+  isSessionSetFilled,
+  type ExerciseRecord,
+  type WorkoutSession,
+} from '@branz/contracts';
+import { Alert, IconButton, Stack, Typography } from '@mui/material';
+import { useRouter } from 'next/navigation';
+import { useState, type ReactNode } from 'react';
+import { useDeleteCompletedSession } from '../../hooks/useGymCommands';
 import { useCompletedSessions, useExercises } from '../../hooks/useGymQueries';
+import { commandErrorMessage } from '../../lib/command-error-message';
 import { formatSessionDate } from '../../lib/format-date';
 import { useStorageState } from '../../lib/storage/storage-context';
+import { DeleteIcon } from '../AppIcons';
 import { ErrorPanel } from '../screen/ErrorPanel';
 import { LoadingState } from '../screen/LoadingState';
 import type { RenderPage } from '../screen/page-model';
 import { SessionExerciseList } from '../session/SessionExerciseList';
 import { TrackingSetRow } from '../session/TrackingSetRow';
 import { useExpandedExerciseIds } from '../session/useExpandedExerciseIds';
+import { DeleteSessionDialog } from './DeleteSessionDialog';
 
 interface SessionDetailProps {
   readonly session: WorkoutSession;
@@ -20,19 +29,65 @@ interface SessionDetailProps {
 }
 
 function SessionDetail({ session, exercises, renderPage }: SessionDetailProps) {
-  const { expandedIds, toggle } = useExpandedExerciseIds(
-    session.exercises.map((exercise) => exercise.id),
+  const router = useRouter();
+  const deleteCompletedSession = useDeleteCompletedSession();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const visibleExercises = session.exercises.filter((exercise) =>
+    exercise.sets.some((set) => isSessionSetFilled(set, exercise.trackingType)),
   );
+  const { expandedIds, toggle } = useExpandedExerciseIds(
+    visibleExercises.map((exercise) => exercise.id),
+  );
+
+  const requestDelete = () => {
+    setActionError(null);
+    setConfirmOpen(true);
+  };
+
+  const cancelDelete = () => {
+    if (!deleteCompletedSession.isPending) {
+      setConfirmOpen(false);
+    }
+  };
+
+  const confirmDelete = () => {
+    setActionError(null);
+    deleteCompletedSession.mutate(session.id, {
+      onSuccess: () => {
+        setConfirmOpen(false);
+        router.replace('/calendar');
+      },
+      onError: (error) => {
+        setConfirmOpen(false);
+        setActionError(
+          commandErrorMessage(error, 'Could not delete this workout.'),
+        );
+      },
+    });
+  };
 
   return renderPage({
     title: session.name,
+    actions: (
+      <IconButton
+        aria-label="Delete session"
+        color="error"
+        disabled={deleteCompletedSession.isPending}
+        onClick={requestDelete}
+        sx={{ minWidth: 44, minHeight: 44 }}
+      >
+        <DeleteIcon fontSize="small" />
+      </IconButton>
+    ),
     content: (
       <Stack spacing={2}>
+        {actionError ? <Alert severity="error">{actionError}</Alert> : null}
         <Typography variant="body2" color="text.secondary">
           {formatSessionDate(session.completedAt ?? session.startedAt)}
         </Typography>
         <SessionExerciseList
-          exercises={session.exercises}
+          exercises={visibleExercises}
           catalog={exercises}
           expandedIds={expandedIds}
           onToggle={toggle}
@@ -48,6 +103,14 @@ function SessionDetail({ session, exercises, renderPage }: SessionDetailProps) {
           )}
         />
       </Stack>
+    ),
+    overlays: (
+      <DeleteSessionDialog
+        open={confirmOpen}
+        pending={deleteCompletedSession.isPending}
+        onCancel={cancelDelete}
+        onConfirm={confirmDelete}
+      />
     ),
   });
 }

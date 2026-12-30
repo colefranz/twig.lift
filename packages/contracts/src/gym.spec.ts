@@ -79,6 +79,7 @@ function session(overrides: Partial<WorkoutSession> = {}): WorkoutSession {
     status: 'completed',
     startedAt: TIMESTAMP,
     completedAt: '2026-01-01T01:00:00.000Z',
+    deletedAt: null,
     updatedAt: '2026-01-01T01:00:00.000Z',
     exercises: [
       {
@@ -727,6 +728,17 @@ describe('sessionInvariantViolations', () => {
         new Set(['ex-a']),
       ),
     ).toEqual([]);
+  });
+
+  it('validates tombstones and defaults deletedAt for legacy sessions', () => {
+    const deleted = session({ deletedAt: TIMESTAMP });
+    const { deletedAt: _legacyDeletedAt, ...legacy } = session();
+
+    expect(sessionInvariantViolations(deleted)).toEqual([]);
+    expect(
+      sessionInvariantViolations(activeSession({ deletedAt: TIMESTAMP })),
+    ).toContain(`Active session ${SESSION_ID} has deletedAt`);
+    expect(workoutSessionSchema.parse(legacy).deletedAt).toBeNull();
   });
 
   it('applies tracking-type metrics to active and completed invariants', () => {

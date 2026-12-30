@@ -142,6 +142,7 @@ const workoutSessionRecordSchema = z.object({
   status: workoutSessionStatusSchema,
   startedAt: z.iso.datetime(),
   completedAt: z.iso.datetime().nullable(),
+  deletedAt: z.iso.datetime().nullable().default(null),
   updatedAt: z.iso.datetime(),
   exercises: z.array(sessionExerciseSchema),
 });
@@ -187,6 +188,9 @@ export function sessionInvariantViolations(
   if (session.status === 'active') {
     if (session.completedAt !== null) {
       violations.push(`Active session ${session.id} has completedAt`);
+    }
+    if (session.deletedAt !== null) {
+      violations.push(`Active session ${session.id} has deletedAt`);
     }
   } else if (session.completedAt === null) {
     violations.push(`Completed session ${session.id} is missing completedAt`);

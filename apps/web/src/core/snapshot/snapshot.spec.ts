@@ -164,6 +164,7 @@ function activeSession(
     status: 'active',
     startedAt: TIMESTAMP,
     completedAt: null,
+    deletedAt: null,
     updatedAt: TIMESTAMP,
     exercises: [
       {
@@ -192,6 +193,7 @@ function completedSession(
     status: 'completed',
     startedAt: TIMESTAMP,
     completedAt: LATER,
+    deletedAt: null,
     updatedAt: LATER,
     exercises: [
       {
@@ -675,6 +677,52 @@ describe('snapshot service', () => {
     expect(projected.workoutSessions[0]!.color).toBe('teal');
   });
 
+  it('keeps session tombstones in transport, counts, and sync', async () => {
+    const { storage } = trackStorage();
+    const service = createSnapshotService(storage);
+    const live = completedSession(S1, SE1, SET1, EX_A);
+    const tombstone = completedSession(S2, SE2, SET2, EX_A, {
+      deletedAt: LATER,
+    });
+    const deletedOnly = makeSnapshot({
+      exercises: [exercise(EX_A)],
+      workoutSessions: [tombstone],
+    });
+
+    const projected = service.keyPolicy.forTransport(deletedOnly, {
+      carriesSecrets: false,
+    });
+    expect(projected.workoutSessions[0]!.deletedAt).toBe(LATER);
+
+    const staged = await service.stage(
+      makeSnapshot({
+        exercises: [exercise(EX_A)],
+        workoutSessions: [live, tombstone],
+      }),
+    );
+    expect(staged.counts.completedSessions).toBe(1);
+    expect(staged.changes.tombstones).toBe(1);
+    expect(staged.warnings).toEqual([]);
+
+    const tombstonesOnly = await service.stage(deletedOnly);
+    expect(tombstonesOnly.warnings).toEqual([NO_ACTIVE_WORKOUTS_WARNING]);
+
+    const sameIdDeleted = completedSession(S1, SE1, SET1, EX_A, {
+      deletedAt: LATER,
+    });
+    const reconciled = reconcileSnapshots(
+      makeSnapshot({
+        exercises: [exercise(EX_A)],
+        workoutSessions: [live],
+      }),
+      makeSnapshot({
+        exercises: [exercise(EX_A)],
+        workoutSessions: [sameIdDeleted],
+      }),
+    );
+    expect(reconciled.workoutSessions).toEqual([sameIdDeleted]);
+  });
+
   it('stages a replace preview with counts, local counts, changes, and warnings', async () => {
     const { storage, events } = trackStorage();
     const exerciseA = exercise(EX_A);
@@ -944,6 +992,12 @@ describe('snapshot service', () => {
         exercises: [baseExercise],
         workoutSessions: [
           completedSession(S1, SE1, SET1, EX_A, { updatedAt: FUTURE }),
+        ],
+      }),
+      makeSnapshot({
+        exercises: [baseExercise],
+        workoutSessions: [
+          completedSession(S1, SE1, SET1, EX_A, { deletedAt: FUTURE }),
         ],
       }),
     ];

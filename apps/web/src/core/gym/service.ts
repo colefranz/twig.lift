@@ -112,6 +112,7 @@ export interface GymService {
   cancelSession(): Promise<WorkoutSession>;
 
   listCompletedSessions(): Promise<WorkoutSession[]>;
+  deleteCompletedSession(id: string): Promise<WorkoutSession>;
   getLastPerformance(
     exerciseId: string,
   ): Promise<ExerciseLastPerformance | null>;
@@ -599,14 +600,44 @@ export function createGymService(storage: Storage): GymService {
       const sessions = await storage.gym.workoutSessions.read((reader) =>
         reader.listByStatus('completed'),
       );
-      return sortedCompletedSessions(sessions);
+      return sortedCompletedSessions(
+        sessions.filter((session) => session.deletedAt === null),
+      );
+    },
+
+    async deleteCompletedSession(id) {
+      return withGymValidation(() =>
+        storage.gym.workoutSessions.write(async (writer) => {
+          const existing = await writer.get(id);
+          if (
+            !existing ||
+            existing.status !== 'completed' ||
+            existing.deletedAt !== null
+          ) {
+            throw new GymNotFoundError(
+              'Completed workout not found.',
+              'session',
+            );
+          }
+          const timestamp = clock.nextTimestamp();
+          const tombstone = workoutSessionSchema.parse({
+            ...existing,
+            deletedAt: timestamp,
+            updatedAt: timestamp,
+          });
+          await writer.put(tombstone);
+          return tombstone;
+        }),
+      );
     },
 
     async getLastPerformance(exerciseId) {
       const sessions = await storage.gym.workoutSessions.read((reader) =>
         reader.listByStatus('completed'),
       );
-      for (const session of sortedCompletedSessions(sessions)) {
+      for (const session of sortedCompletedSessions(
+        sessions.filter((candidate) => candidate.deletedAt === null),
+      )) {
         const entry = session.exercises.find(
           (exercise) => exercise.exerciseId === exerciseId,
         );

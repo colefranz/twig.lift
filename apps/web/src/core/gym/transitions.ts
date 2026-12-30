@@ -134,6 +134,7 @@ export function startSession(
     status: 'active',
     startedAt,
     completedAt: null,
+    deletedAt: null,
     updatedAt: startedAt,
     exercises: template.exerciseIds.map((exerciseId) => ({
       id: clock.createId(),

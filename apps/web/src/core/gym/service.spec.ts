@@ -879,4 +879,61 @@ describe('history', () => {
     });
     expect(await gym.getLastPerformance('missing')).toBeNull();
   });
+
+  it('soft-deletes a completed session and falls back to the prior performance', async () => {
+    const { storage, gym } = trackService();
+    await addExercise(storage, 'ex-a', 'Exercise A');
+    const push = await gym.createTemplate({
+      name: 'Push Day',
+      exerciseIds: ['ex-a'],
+    });
+
+    const firstStart = await gym.startSession(push.id);
+    const firstSetId = firstStart.exercises[0]!.sets[0]!.id;
+    await gym.setSessionSetWeight(firstSetId, 100);
+    await gym.setSessionSetReps(firstSetId, 5);
+    const first = await gym.finishSession();
+
+    const secondStart = await gym.startSession(push.id);
+    const secondSetId = secondStart.exercises[0]!.sets[0]!.id;
+    await gym.setSessionSetWeight(secondSetId, 50);
+    await gym.setSessionSetReps(secondSetId, 5);
+    const second = await gym.finishSession();
+
+    const deleted = await gym.deleteCompletedSession(second.id);
+
+    expect(deleted.deletedAt).not.toBeNull();
+    expect(deleted.updatedAt).toBe(deleted.deletedAt);
+    expect(
+      (await gym.listCompletedSessions()).map((entry) => entry.id),
+    ).toEqual([first.id]);
+    expect(await gym.getLastPerformance('ex-a')).toMatchObject({
+      sessionId: first.id,
+    });
+    const stored = await storage.gym.workoutSessions.read((reader) =>
+      reader.get(second.id),
+    );
+    expect(stored?.deletedAt).toBe(deleted.deletedAt);
+    await expect(gym.deleteCompletedSession(second.id)).rejects.toBeInstanceOf(
+      GymNotFoundError,
+    );
+    await expect(gym.deleteCompletedSession('missing')).rejects.toBeInstanceOf(
+      GymNotFoundError,
+    );
+  });
+
+  it('rejects deleting an active session', async () => {
+    const { storage, gym } = trackService();
+    await addExercise(storage, 'ex-a', 'Exercise A');
+    const push = await gym.createTemplate({
+      name: 'Push Day',
+      exerciseIds: ['ex-a'],
+    });
+    const active = await gym.startSession(push.id);
+
+    await expect(gym.deleteCompletedSession(active.id)).rejects.toBeInstanceOf(
+      GymNotFoundError,
+    );
+    expect(await gym.getActiveSession()).not.toBeNull();
+  });
 });

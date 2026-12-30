@@ -21,6 +21,7 @@ export type GymNotFoundSubject =
   | 'active-session'
   | 'set'
   | 'session-exercise'
+  | 'session'
   | 'exercise'
   | 'template'
   | 'unknown';

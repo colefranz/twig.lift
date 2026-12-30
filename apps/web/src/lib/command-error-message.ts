@@ -9,6 +9,8 @@ export function commandErrorMessage(error: unknown, fallback: string): string {
         return 'That set is no longer available.';
       case 'session-exercise':
         return 'That exercise is no longer in this workout.';
+      case 'session':
+        return 'That workout could not be found.';
       case 'exercise':
         return 'That exercise could not be found.';
       case 'template':

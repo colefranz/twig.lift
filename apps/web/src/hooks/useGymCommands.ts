@@ -69,6 +69,19 @@ export function useSoftDeleteTemplate(): UseMutationResult<
   });
 }
 
+export function useDeleteCompletedSession(): UseMutationResult<
+  WorkoutSession,
+  Error,
+  string
+> {
+  const service = useGymService();
+  return useMutation({
+    mutationFn: async (id) => {
+      return requireService(service).deleteCompletedSession(id);
+    },
+  });
+}
+
 export function useCreateTemplate(): UseMutationResult<
   WorkoutTemplate,
   Error,

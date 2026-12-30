@@ -23,6 +23,7 @@ function session(
     status: completedAt ? 'completed' : 'active',
     startedAt: startedAt.toISOString(),
     completedAt: completedAt?.toISOString() ?? null,
+    deletedAt: null,
     updatedAt: (completedAt ?? startedAt).toISOString(),
     exercises: [],
   };

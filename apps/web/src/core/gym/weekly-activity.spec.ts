@@ -21,6 +21,7 @@ function session(
     status,
     startedAt: isoTimestamp,
     completedAt: status === 'completed' ? isoTimestamp : null,
+    deletedAt: null,
     updatedAt: isoTimestamp,
     exercises: [],
   };

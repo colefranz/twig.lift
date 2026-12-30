@@ -94,6 +94,7 @@ const activeSession: WorkoutSession = {
   status: 'active',
   startedAt: '2026-01-04T10:00:00.000Z',
   completedAt: null,
+  deletedAt: null,
   updatedAt: '2026-01-04T10:00:00.000Z',
   exercises: [
     {
@@ -121,6 +122,7 @@ const completedSession: WorkoutSession = {
   status: 'completed',
   startedAt: '2026-01-02T10:00:00.000Z',
   completedAt: '2026-01-02T11:00:00.000Z',
+  deletedAt: null,
   updatedAt: '2026-01-02T11:00:00.000Z',
   exercises: [
     {

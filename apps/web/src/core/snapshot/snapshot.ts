@@ -219,6 +219,9 @@ function assertNoFutureTimestamps(
     if (session.completedAt !== null) {
       timestamps.push(session.completedAt);
     }
+    if (session.deletedAt !== null) {
+      timestamps.push(session.deletedAt);
+    }
   }
   for (const timestamp of timestamps) {
     if (Date.parse(timestamp) > nowTime) {
@@ -323,9 +326,9 @@ export function snapshotCounts(snapshot: StorageSnapshot): SnapshotCounts {
   let activeSessions = 0;
   let completedSessions = 0;
   for (const session of snapshot.workoutSessions) {
-    if (session.status === 'active') {
+    if (session.status === 'active' && session.deletedAt === null) {
       activeSessions += 1;
-    } else {
+    } else if (session.status === 'completed' && session.deletedAt === null) {
       completedSessions += 1;
     }
   }
@@ -390,6 +393,7 @@ function pickSession(session: WorkoutSession): WorkoutSession {
     status: session.status,
     startedAt: session.startedAt,
     completedAt: session.completedAt,
+    deletedAt: session.deletedAt,
     updatedAt: session.updatedAt,
     exercises: session.exercises.map(pickSessionExercise),
   };
@@ -479,6 +483,7 @@ function countChanges(
     accumulator,
     local.workoutSessions,
     incoming.workoutSessions,
+    (session) => session.deletedAt !== null,
   );
   return accumulator;
 }
@@ -493,7 +498,7 @@ function stageWarnings(snapshot: StorageSnapshot): string[] {
   }
   const hasActiveWorkouts =
     snapshot.workoutTemplates.some((template) => template.deletedAt === null) ||
-    snapshot.workoutSessions.length > 0;
+    snapshot.workoutSessions.some((session) => session.deletedAt === null);
   if (!hasActiveWorkouts) {
     return [NO_ACTIVE_WORKOUTS_WARNING];
   }
