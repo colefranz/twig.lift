@@ -51,6 +51,7 @@ const importedSnapshot = {
       status: 'active',
       startedAt: '2020-01-01T01:00:00.000Z',
       completedAt: null,
+      deletedAt: null,
       updatedAt: '2020-01-01T01:00:00.000Z',
       exercises: [
         {
