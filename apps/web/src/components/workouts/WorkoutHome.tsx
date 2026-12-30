@@ -335,12 +335,6 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
             ) : null}
             {!isQueryPending && !isQueryError ? (
               <>
-                {activeSession ? (
-                  <ResumeBanner
-                    session={activeSession}
-                    onCancel={handleRequestCancel}
-                  />
-                ) : null}
                 {actionError ? (
                   <Alert severity="error">{actionError}</Alert>
                 ) : null}
@@ -373,6 +367,12 @@ export function WorkoutHome({ renderPage }: WorkoutHomeProps) {
                     ))}
                   </Stack>
                 )}
+                {activeSession ? (
+                  <ResumeBanner
+                    session={activeSession}
+                    onCancel={handleRequestCancel}
+                  />
+                ) : null}
               </>
             ) : null}
           </Stack>
