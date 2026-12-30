@@ -3,6 +3,7 @@ import {
   STORAGE_SNAPSHOT_VERSION,
   normalizeExerciseName,
   storageSnapshotSchema,
+  workoutColorFromName,
 } from './index.js';
 
 const TIMESTAMP = '2026-01-01T00:00:00.000Z';
@@ -27,6 +28,7 @@ const exercise = {
 const template = {
   id: TEMPLATE_ID,
   name: 'Push day',
+  color: 'rose' as const,
   exerciseIds: ['barbell-bench-press'],
   createdAt: TIMESTAMP,
   updatedAt: TIMESTAMP,
@@ -38,6 +40,7 @@ function activeSession(id: string, exerciseEntryId: string, setId: string) {
     id,
     templateId: TEMPLATE_ID,
     name: 'Push day',
+    color: 'rose' as const,
     status: 'active' as const,
     startedAt: TIMESTAMP,
     completedAt: null,
@@ -119,9 +122,11 @@ describe('storageSnapshotSchema', () => {
           trackingType: undefined,
         },
       ],
+      workoutTemplates: [{ ...template, color: undefined }],
       workoutSessions: [
         {
           ...snapshot.workoutSessions[0]!,
+          color: undefined,
           exercises: snapshot.workoutSessions[0]!.exercises.map(
             (sessionExercise) => ({
               ...sessionExercise,
@@ -144,6 +149,12 @@ describe('storageSnapshotSchema', () => {
     expect(
       parsed.workoutSessions[0]!.exercises[0]!.sets[0]!.duration,
     ).toBeNull();
+    expect(parsed.workoutTemplates[0]!.color).toBe(
+      workoutColorFromName('Push day'),
+    );
+    expect(parsed.workoutSessions[0]!.color).toBe(
+      workoutColorFromName('Push day'),
+    );
   });
 
   it('rejects unsupported versions and legacy item snapshots', () => {

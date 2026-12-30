@@ -198,6 +198,47 @@ test('creates a workout with fuzzy and custom exercises and persists after reloa
   );
 });
 
+test('auto-assigns unused colors and persists a manual color choice', async ({
+  page,
+}) => {
+  await openStarted(page, './create/');
+  const nameField = page.getByLabel('Workout Name');
+  const addField = page.getByLabel('Add Exercise');
+
+  await nameField.fill('Teal Day');
+  await addField.fill('Chest Press');
+  await page.getByRole('option', { name: 'Chest Press', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Rose color' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Teal color' }).check();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page).toHaveURL(/\/home\/?$/);
+  await expect(
+    page
+      .getByRole('article', { name: 'Teal Day' })
+      .locator('[data-workout-color="teal"]'),
+  ).toBeVisible();
+
+  await page.goto('./create/');
+  await nameField.fill('Rose Day');
+  await addField.fill('Chest Press');
+  await page.getByRole('option', { name: 'Chest Press', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Rose color' })).toBeChecked();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page).toHaveURL(/\/home\/?$/);
+  await expect(
+    page
+      .getByRole('article', { name: 'Rose Day' })
+      .locator('[data-workout-color="rose"]'),
+  ).toBeVisible();
+
+  await page
+    .getByRole('article', { name: 'Teal Day' })
+    .getByRole('button', { name: 'Actions for Teal Day' })
+    .click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Teal color' })).toBeChecked();
+});
+
 test('sets exercise tracking type in the builder and persists after reload', async ({
   page,
 }) => {

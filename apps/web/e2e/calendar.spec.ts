@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { formatMonthLabel, shiftMonth } from '../src/core/gym/session-calendar';
+import { workoutColors } from '../src/lib/theme-colors';
 import { openStarted } from './support';
 
 const EXERCISE_BENCH_ID = '11111111-1111-4111-8111-111111111111';
@@ -32,6 +33,14 @@ function formatDayWorkoutLabel(date: Date, count: number): string {
   }`;
 }
 
+function cssColor(hex: string): string {
+  const value = hex.slice(1);
+  return `rgb(${parseInt(value.slice(0, 2), 16)}, ${parseInt(
+    value.slice(2, 4),
+    16,
+  )}, ${parseInt(value.slice(4, 6), 16)})`;
+}
+
 function todayCompletedAt(now: Date): Date {
   const midnight = new Date(
     now.getFullYear(),
@@ -58,6 +67,7 @@ function buildCalendarFixture(now: Date) {
   const makeSession = (
     id: string,
     name: string,
+    color: keyof typeof workoutColors,
     completedAt: Date,
     exerciseEntryId: string,
     setId: string,
@@ -71,6 +81,7 @@ function buildCalendarFixture(now: Date) {
       id,
       templateId: null,
       name,
+      color,
       status: 'completed',
       startedAt,
       completedAt: completed,
@@ -122,6 +133,7 @@ function buildCalendarFixture(now: Date) {
       makeSession(
         SINGLE_SESSION_ID,
         SINGLE_NAME,
+        'violet',
         singleDate,
         '33333333-3333-4333-8333-333333333331',
         '44444444-4444-4444-8444-444444444441',
@@ -130,6 +142,7 @@ function buildCalendarFixture(now: Date) {
       makeSession(
         MULTI_OLDER_SESSION_ID,
         MULTI_OLDER_NAME,
+        'teal',
         multiOlderDate,
         '33333333-3333-4333-8333-333333333332',
         '44444444-4444-4444-8444-444444444442',
@@ -138,6 +151,7 @@ function buildCalendarFixture(now: Date) {
       makeSession(
         MULTI_NEWER_SESSION_ID,
         MULTI_NEWER_NAME,
+        'coral',
         multiNewerDate,
         '33333333-3333-4333-8333-333333333333',
         '44444444-4444-4444-8444-444444444443',
@@ -146,6 +160,7 @@ function buildCalendarFixture(now: Date) {
       makeSession(
         TODAY_SESSION_ID,
         TODAY_NAME,
+        'amber',
         todayDate,
         '33333333-3333-4333-8333-333333333334',
         '44444444-4444-4444-8444-444444444444',
@@ -231,6 +246,12 @@ test('navigates months and marks today', async ({ page }) => {
     'href',
     new RegExp(`.*/calendar/session/?\\?id=${fixture.single.id}$`),
   );
+  const singleIndicator = singleLink.locator('[data-workout-color="violet"]');
+  await expect(singleIndicator).toBeVisible();
+  await expect(singleIndicator).toHaveCSS(
+    'background-color',
+    cssColor(workoutColors.violet.main),
+  );
 
   const multiButton = page.getByRole('button', {
     name: formatDayWorkoutLabel(fixture.multi.date, 2),
@@ -238,6 +259,12 @@ test('navigates months and marks today', async ({ page }) => {
   });
   await expect(multiButton).toBeVisible();
   await expect(multiButton).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(
+    multiButton.locator('[data-workout-color="coral"]'),
+  ).toBeVisible();
+  await expect(
+    multiButton.locator('[data-workout-color="teal"]'),
+  ).toBeVisible();
 
   await page.getByRole('button', { name: 'Next month', exact: true }).click();
   await expect(
@@ -292,6 +319,12 @@ test('opens the picker for a multi-workout day', async ({ page }) => {
   await expect(links).toHaveCount(2);
   await expect(links.nth(0)).toContainText(fixture.multi.newer.name);
   await expect(links.nth(1)).toContainText(fixture.multi.older.name);
+  await expect(
+    links.nth(0).locator('[data-workout-color="coral"]'),
+  ).toBeVisible();
+  await expect(
+    links.nth(1).locator('[data-workout-color="teal"]'),
+  ).toBeVisible();
   await expect(dialog).toContainText(fixture.multi.newer.name);
   await expect(dialog).toContainText(fixture.multi.older.name);
 

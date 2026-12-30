@@ -354,6 +354,7 @@ function pickTemplate(template: WorkoutTemplate): WorkoutTemplate {
   return {
     id: template.id,
     name: template.name,
+    color: template.color,
     exerciseIds: [...template.exerciseIds],
     createdAt: template.createdAt,
     updatedAt: template.updatedAt,
@@ -385,6 +386,7 @@ function pickSession(session: WorkoutSession): WorkoutSession {
     id: session.id,
     templateId: session.templateId,
     name: session.name,
+    color: session.color,
     status: session.status,
     startedAt: session.startedAt,
     completedAt: session.completedAt,

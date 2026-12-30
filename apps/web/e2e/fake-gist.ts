@@ -52,6 +52,7 @@ export class FakeGistApi {
     const template: WorkoutTemplate = {
       id: crypto.randomUUID(),
       name,
+      color: 'rose',
       exerciseIds: [exercise.id],
       createdAt: '2020-01-01T00:00:00.000Z',
       updatedAt: '2020-01-01T00:00:00.000Z',

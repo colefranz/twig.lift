@@ -1,7 +1,7 @@
 'use client';
 
 import type { ElementType } from 'react';
-import type { WorkoutSession } from '@branz/contracts';
+import type { WorkoutColor, WorkoutSession } from '@branz/contracts';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
@@ -11,6 +11,7 @@ import {
   type MonthCursor,
   type MonthGridDay,
 } from '../../core/gym';
+import { workoutColors } from '../../lib/theme-colors';
 import { formatDayWorkoutLabel } from './day-label';
 import { sessionHref } from './session-href';
 
@@ -168,7 +169,6 @@ const Indicator = styled('span')(({ theme }) => ({
   width: theme.spacing(2.5),
   height: theme.spacing(INDICATOR_HEIGHT),
   borderRadius: theme.shape.borderRadius,
-  backgroundColor: theme.palette.primary.main,
 }));
 
 export interface CalendarMonthGridProps {
@@ -183,12 +183,12 @@ export interface CalendarMonthGridProps {
 function DayTileContent({
   dayOfMonth,
   hasSessions,
-  sessionCount,
+  sessionColors,
   isToday,
 }: {
   readonly dayOfMonth: number;
   readonly hasSessions: boolean;
-  readonly sessionCount: number;
+  readonly sessionColors: readonly WorkoutColor[];
   readonly isToday: boolean;
 }) {
   return (
@@ -198,12 +198,13 @@ function DayTileContent({
       </DayNumber>
       {hasSessions ? (
         <Indicators aria-hidden="true">
-          {Array.from(
-            { length: Math.min(sessionCount, MAX_INDICATORS) },
-            (_, index) => (
-              <Indicator key={index} />
-            ),
-          )}
+          {sessionColors.slice(0, MAX_INDICATORS).map((color, index) => (
+            <Indicator
+              key={index}
+              data-workout-color={color}
+              style={{ backgroundColor: workoutColors[color].main }}
+            />
+          ))}
         </Indicators>
       ) : null}
     </>
@@ -264,7 +265,7 @@ export function CalendarMonthGrid({
                 <DayTileContent
                   dayOfMonth={day.dayOfMonth}
                   hasSessions={hasSessions}
-                  sessionCount={sessions.length}
+                  sessionColors={sessions.map((session) => session.color)}
                   isToday={tileState.isToday}
                 />
               );

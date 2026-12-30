@@ -50,6 +50,7 @@ function template(overrides: Partial<WorkoutTemplate> = {}): WorkoutTemplate {
   return {
     id: TEMPLATE_ID,
     name: 'Push Day',
+    color: 'rose',
     exerciseIds: [EXERCISE_A, EXERCISE_B],
     createdAt: TIMESTAMP,
     updatedAt: TIMESTAMP,
@@ -75,6 +76,7 @@ function activeSession(
     id: SESSION_ID,
     templateId: TEMPLATE_ID,
     name: 'Push Day',
+    color: 'rose',
     status: 'active',
     startedAt: TIMESTAMP,
     completedAt: null,
@@ -121,6 +123,7 @@ describe('startSession', () => {
 
     expect(session.templateId).toBe(source.id);
     expect(session.name).toBe('Push Day');
+    expect(session.color).toBe('rose');
     expect(session.status).toBe('active');
     expect(session.completedAt).toBeNull();
     expect(session.startedAt).toBe(session.updatedAt);

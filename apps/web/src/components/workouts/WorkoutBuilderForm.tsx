@@ -3,6 +3,7 @@
 import {
   RECORD_NAME_MAX_LENGTH,
   type ExerciseRecord,
+  type WorkoutColor,
   type WorkoutTemplate,
 } from '@branz/contracts';
 import { Alert, Button, Stack, TextField } from '@mui/material';
@@ -37,10 +38,12 @@ import {
   type BuilderAnnouncement,
 } from './BuilderExerciseSection';
 import { DuplicateWorkoutDialog } from './DuplicateWorkoutDialog';
+import { WorkoutColorPicker } from './WorkoutColorPicker';
 
 interface WorkoutBuilderFormProps {
   readonly template: WorkoutTemplate | null;
-  readonly initialDraft?: WorkoutDraft;
+  readonly initialDraft?: Omit<WorkoutDraft, 'color'>;
+  readonly suggestedColor: WorkoutColor;
   readonly exercises: readonly ExerciseRecord[];
   readonly renderPage: RenderPage;
 }
@@ -48,6 +51,7 @@ interface WorkoutBuilderFormProps {
 export function WorkoutBuilderForm({
   template,
   initialDraft,
+  suggestedColor,
   exercises,
   renderPage,
 }: WorkoutBuilderFormProps) {
@@ -59,7 +63,7 @@ export function WorkoutBuilderForm({
   const setExerciseTrackingType = useSetExerciseTrackingType();
   const { mergedExercises, rememberExercise } = useExerciseCatalog(exercises);
   const [draft, setDraft] = useState<WorkoutDraft>(() =>
-    initialFormDraft(template, initialDraft),
+    initialFormDraft(template, initialDraft, suggestedColor),
   );
   const [announcement, setAnnouncement] = useState<BuilderAnnouncement | null>(
     null,
@@ -93,6 +97,11 @@ export function WorkoutBuilderForm({
   const handleNameChange = (value: string) => {
     setSaveError(null);
     setDraft((previous) => ({ ...previous, name: value }));
+  };
+
+  const handleColorChange = (color: WorkoutColor) => {
+    setSaveError(null);
+    setDraft((previous) => ({ ...previous, color }));
   };
 
   const handleMoveExercise = (exerciseId: string, toIndex: number) => {
@@ -139,6 +148,7 @@ export function WorkoutBuilderForm({
     }
     const input = {
       name: normalizeWorkoutName(draft.name),
+      color: draft.color,
       exerciseIds: [...draft.exerciseIds],
     };
     setSaveError(null);
@@ -258,6 +268,7 @@ export function WorkoutBuilderForm({
           helperText={nameHelperText}
           slotProps={{ htmlInput: { maxLength: RECORD_NAME_MAX_LENGTH } }}
         />
+        <WorkoutColorPicker value={draft.color} onChange={handleColorChange} />
         <BuilderExerciseSection
           exercises={mergedExercises}
           exerciseIds={draft.exerciseIds}
@@ -289,7 +300,8 @@ export function WorkoutBuilderForm({
 
 function initialFormDraft(
   template: WorkoutTemplate | null,
-  initialDraft: WorkoutDraft | undefined,
+  initialDraft: Omit<WorkoutDraft, 'color'> | undefined,
+  suggestedColor: WorkoutColor,
 ): WorkoutDraft {
   if (template) {
     return draftFromTemplate(template);
@@ -297,8 +309,9 @@ function initialFormDraft(
   if (initialDraft) {
     return {
       name: initialDraft.name,
+      color: suggestedColor,
       exerciseIds: [...initialDraft.exerciseIds],
     };
   }
-  return emptyDraft();
+  return emptyDraft(suggestedColor);
 }

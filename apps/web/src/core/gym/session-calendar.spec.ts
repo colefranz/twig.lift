@@ -19,6 +19,7 @@ function session(
     id,
     templateId: null,
     name: 'Push',
+    color: 'rose',
     status: completedAt ? 'completed' : 'active',
     startedAt: startedAt.toISOString(),
     completedAt: completedAt?.toISOString() ?? null,

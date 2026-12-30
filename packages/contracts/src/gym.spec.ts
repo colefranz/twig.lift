@@ -7,6 +7,8 @@ import {
   sessionExerciseSchema,
   sessionInvariantViolations,
   sessionSetSchema,
+  workoutColorFromName,
+  workoutColorSchema,
   workoutSessionSchema,
   workoutTemplateSchema,
   type ExerciseRecord,
@@ -48,6 +50,7 @@ function template(overrides: Partial<WorkoutTemplate> = {}): WorkoutTemplate {
   return {
     id: TEMPLATE_ID,
     name: 'Push day',
+    color: 'rose',
     exerciseIds: ['ex-a'],
     createdAt: TIMESTAMP,
     updatedAt: TIMESTAMP,
@@ -72,6 +75,7 @@ function session(overrides: Partial<WorkoutSession> = {}): WorkoutSession {
     id: SESSION_ID,
     templateId: TEMPLATE_ID,
     name: 'Push day',
+    color: 'rose',
     status: 'completed',
     startedAt: TIMESTAMP,
     completedAt: '2026-01-01T01:00:00.000Z',
@@ -221,6 +225,21 @@ describe('workoutTemplateSchema', () => {
     expect(workoutTemplateSchema.parse(deleted)).toEqual(deleted);
   });
 
+  it('defaults missing workout colors from the normalized name', () => {
+    const configured = template({ color: 'violet' });
+    expect(workoutTemplateSchema.parse(configured).color).toBe('violet');
+
+    const { color: _color, ...legacy } = template();
+    expect(workoutTemplateSchema.parse(legacy).color).toBe(
+      workoutColorFromName('Push day'),
+    );
+    expect(
+      workoutColorSchema.safeParse(workoutColorFromName('  PUSH   day '))
+        .success,
+    ).toBe(true);
+    expect(() => workoutColorSchema.parse('neon')).toThrow();
+  });
+
   it('rejects invalid ids, timestamps, and missing fields', () => {
     expect(() =>
       workoutTemplateSchema.parse(template({ id: 'not-a-uuid' })),
@@ -269,6 +288,11 @@ describe('session schemas', () => {
       sets: [workingSet],
     });
     expect(workoutSessionSchema.parse(session())).toEqual(session());
+
+    const { color: _color, ...legacySession } = session();
+    expect(workoutSessionSchema.parse(legacySession).color).toBe(
+      workoutColorFromName('Push day'),
+    );
   });
 
   it('defaults missing trackingType and duration fields', () => {

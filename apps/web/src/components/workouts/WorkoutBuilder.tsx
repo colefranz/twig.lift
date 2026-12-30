@@ -6,12 +6,20 @@ import {
   resolveEditTemplateState,
   type EditTemplateState,
 } from '../../core/gym/edit-template-state';
-import { useExercises, useWorkoutTemplate } from '../../hooks/useGymQueries';
+import { nextWorkoutColor } from '../../core/gym/workout-color';
+import {
+  useExercises,
+  useWorkoutTemplate,
+  useWorkoutTemplates,
+} from '../../hooks/useGymQueries';
 import { useStorageState } from '../../lib/storage/storage-context';
 import { ErrorPanel } from '../screen/ErrorPanel';
 import { LoadingState } from '../screen/LoadingState';
 import type { RenderPage } from '../screen/page-model';
-import { exercisesQueryFallback } from './exercises-query-fallback';
+import {
+  exercisesQueryFallback,
+  workoutTemplatesQueryFallback,
+} from './exercises-query-fallback';
 import { WorkoutBuilderForm } from './WorkoutBuilderForm';
 
 export interface WorkoutBuilderProps {
@@ -81,7 +89,10 @@ function CreateWorkoutBuilder({
   readonly renderPage: RenderPage;
 }) {
   const exercisesQuery = useExercises();
-  const fallback = exercisesQueryFallback(exercisesQuery);
+  const templatesQuery = useWorkoutTemplates();
+  const fallback =
+    exercisesQueryFallback(exercisesQuery) ??
+    workoutTemplatesQueryFallback(templatesQuery);
 
   if (fallback) {
     return renderPage({ content: fallback });
@@ -90,6 +101,7 @@ function CreateWorkoutBuilder({
   return (
     <WorkoutBuilderForm
       template={null}
+      suggestedColor={nextWorkoutColor(templatesQuery.data ?? [])}
       exercises={exercisesQuery.data ?? []}
       renderPage={renderPage}
     />
@@ -157,6 +169,7 @@ function EditWorkoutBuilder({
     <WorkoutBuilderForm
       key={template.id}
       template={template}
+      suggestedColor={template.color}
       exercises={exercisesQuery.data ?? []}
       renderPage={renderPage}
     />

@@ -26,6 +26,7 @@ const importedSnapshot = {
     {
       id: IMPORTED_TEMPLATE_ID,
       name: 'Imported Push',
+      color: 'violet',
       exerciseIds: [IMPORTED_EXERCISE_ID],
       createdAt: '2020-01-01T00:00:00.000Z',
       updatedAt: '2020-01-01T00:00:00.000Z',
@@ -34,6 +35,7 @@ const importedSnapshot = {
     {
       id: IMPORTED_TOMBSTONE_TEMPLATE_ID,
       name: 'Old Split',
+      color: 'sage',
       exerciseIds: [IMPORTED_EXERCISE_ID],
       createdAt: '2020-01-01T00:00:00.000Z',
       updatedAt: '2020-01-02T00:00:00.000Z',
@@ -45,6 +47,7 @@ const importedSnapshot = {
       id: '33333333-3333-4333-8333-333333333333',
       templateId: IMPORTED_TEMPLATE_ID,
       name: 'Imported Push',
+      color: 'teal',
       status: 'active',
       startedAt: '2020-01-01T01:00:00.000Z',
       completedAt: null,

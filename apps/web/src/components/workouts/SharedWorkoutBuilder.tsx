@@ -9,13 +9,17 @@ import {
   readPendingShareCode,
   sharedWorkoutErrorMessage,
 } from '../../core/share';
+import { nextWorkoutColor } from '../../core/gym/workout-color';
 import { useFindOrCreateExercises } from '../../hooks/useGymCommands';
-import { useExercises } from '../../hooks/useGymQueries';
+import { useExercises, useWorkoutTemplates } from '../../hooks/useGymQueries';
 import { commandErrorMessage } from '../../lib/command-error-message';
 import { ErrorPanel } from '../screen/ErrorPanel';
 import { LoadingState } from '../screen/LoadingState';
 import type { RenderPage } from '../screen/page-model';
-import { exercisesQueryFallback } from './exercises-query-fallback';
+import {
+  exercisesQueryFallback,
+  workoutTemplatesQueryFallback,
+} from './exercises-query-fallback';
 import { WorkoutBuilderForm } from './WorkoutBuilderForm';
 
 const SHARED_WORKOUT_RESOLVE_ERROR_MESSAGE =
@@ -47,6 +51,7 @@ export function SharedWorkoutBuilder({
 }: SharedWorkoutBuilderProps) {
   const { mutateAsync: resolveExercises } = useFindOrCreateExercises();
   const exercisesQuery = useExercises();
+  const templatesQuery = useWorkoutTemplates();
   const [attempt, setAttempt] = useState(0);
   const [outcome, setOutcome] = useState<SharedWorkoutOutcome | null>(null);
 
@@ -137,10 +142,9 @@ export function SharedWorkoutBuilder({
     });
   }
 
-  const catalogFallback = exercisesQueryFallback(
-    exercisesQuery,
-    'Loading shared workout',
-  );
+  const catalogFallback =
+    exercisesQueryFallback(exercisesQuery, 'Loading shared workout') ??
+    workoutTemplatesQueryFallback(templatesQuery, 'Loading shared workout');
   if (catalogFallback) {
     return renderPage({ content: catalogFallback });
   }
@@ -152,6 +156,7 @@ export function SharedWorkoutBuilder({
         name: current.workout.name,
         exerciseIds: current.resolved.map((exercise) => exercise.id),
       }}
+      suggestedColor={nextWorkoutColor(templatesQuery.data ?? [])}
       exercises={exercises}
       renderPage={renderPage}
     />

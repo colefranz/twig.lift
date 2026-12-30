@@ -1,3 +1,5 @@
+import type { WorkoutColor } from '@branz/contracts';
+
 export const themeColors = {
   primary: {
     main: '#C26D76', // Dusty Rose / Muted Oxblood Pink
@@ -21,3 +23,16 @@ export const themeColors = {
 } as const;
 
 export const themeBackground = themeColors.canvas;
+
+export const workoutColors: Record<
+  WorkoutColor,
+  { readonly label: string; readonly main: string }
+> = {
+  rose: { label: 'Rose', main: themeColors.primary.main },
+  coral: { label: 'Coral', main: '#D07A55' },
+  amber: { label: 'Amber', main: themeColors.warning },
+  sage: { label: 'Sage', main: themeColors.secondary.main },
+  teal: { label: 'Teal', main: '#58A79E' },
+  sky: { label: 'Sky', main: themeColors.info },
+  violet: { label: 'Violet', main: '#9A7EC0' },
+};

@@ -20,6 +20,7 @@ import { useId } from 'react';
 import { sessionTimestamp } from '../../core/gym';
 import { formatSessionDate } from '../../lib/format-date';
 import { formatExerciseCount } from '../../lib/format-exercise-count';
+import { WorkoutColorDot } from '../WorkoutColorDot';
 import { formatDayLabel } from './day-label';
 import { sessionHref } from './session-href';
 
@@ -75,9 +76,16 @@ export function SessionPickerDialog({
                         }}
                       >
                         <Stack spacing={0.25} sx={{ minWidth: 0 }}>
-                          <Typography component="span" variant="subtitle1">
-                            {session.name}
-                          </Typography>
+                          <Stack
+                            direction="row"
+                            spacing={1}
+                            sx={{ alignItems: 'center', minWidth: 0 }}
+                          >
+                            <WorkoutColorDot color={session.color} />
+                            <Typography component="span" variant="subtitle1">
+                              {session.name}
+                            </Typography>
+                          </Stack>
                           <Typography
                             component="span"
                             variant="body2"

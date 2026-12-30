@@ -10,3 +10,4 @@ export * from './session-format';
 export * from './set-prefill';
 export * from './template-draft';
 export * from './transitions';
+export * from './workout-color';

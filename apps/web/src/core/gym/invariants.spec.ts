@@ -22,6 +22,7 @@ const exercise = {
 const template = {
   id: TEMPLATE_ID,
   name: 'Push Day',
+  color: 'rose' as const,
   exerciseIds: ['ex-a'],
   createdAt: TIMESTAMP,
   updatedAt: TIMESTAMP,
@@ -35,6 +36,7 @@ function activeSession(
     id: SESSION_ID,
     templateId: TEMPLATE_ID,
     name: 'Push Day',
+    color: 'rose',
     status: 'active',
     startedAt: TIMESTAMP,
     completedAt: null,

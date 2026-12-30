@@ -116,6 +116,7 @@ function template(
   return {
     id,
     name: `Template ${id.slice(-3)}`,
+    color: 'rose',
     exerciseIds,
     createdAt: TIMESTAMP,
     updatedAt: TIMESTAMP,
@@ -159,6 +160,7 @@ function activeSession(
     id,
     templateId: T1,
     name: 'Active workout',
+    color: 'rose',
     status: 'active',
     startedAt: TIMESTAMP,
     completedAt: null,
@@ -186,6 +188,7 @@ function completedSession(
     id,
     templateId: null,
     name: 'Completed workout',
+    color: 'rose',
     status: 'completed',
     startedAt: TIMESTAMP,
     completedAt: LATER,
@@ -651,6 +654,25 @@ describe('snapshot service', () => {
         { carriesSecrets: false },
       ),
     ).toThrow(InvalidSnapshotError);
+  });
+
+  it('keeps workout colors when projecting for transport', () => {
+    const { storage } = trackStorage();
+    const service = createSnapshotService(storage);
+    const snapshot = makeSnapshot({
+      exercises: [exercise(EX_A)],
+      workoutTemplates: [template(T1, [EX_A], { color: 'violet' })],
+      workoutSessions: [
+        completedSession(S1, SE1, SET1, EX_A, { color: 'teal' }),
+      ],
+    });
+
+    const projected = service.keyPolicy.forTransport(snapshot, {
+      carriesSecrets: false,
+    });
+
+    expect(projected.workoutTemplates[0]!.color).toBe('violet');
+    expect(projected.workoutSessions[0]!.color).toBe('teal');
   });
 
   it('stages a replace preview with counts, local counts, changes, and warnings', async () => {

@@ -60,6 +60,7 @@ function template(id: string, name: string): WorkoutTemplate {
   return {
     id,
     name,
+    color: 'rose',
     exerciseIds: [EXERCISE_ID],
     createdAt: TIMESTAMP,
     updatedAt: TIMESTAMP,

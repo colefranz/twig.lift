@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { useId, useState } from 'react';
 import { formatExerciseCount } from '../../lib/format-exercise-count';
 import { MoreIcon } from '../AppIcons';
+import { WorkoutColorDot } from '../WorkoutColorDot';
 
 export interface WorkoutCardProps {
   readonly template: WorkoutTemplate;
@@ -55,9 +56,16 @@ export function WorkoutCard({
               }}
             >
               <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography component="h2" variant="subtitle1">
-                  {template.name}
-                </Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ alignItems: 'center', minWidth: 0 }}
+                >
+                  <WorkoutColorDot color={template.color} />
+                  <Typography component="h2" variant="subtitle1">
+                    {template.name}
+                  </Typography>
+                </Stack>
                 <Typography variant="body2" color="text.secondary">
                   {formatExerciseCount(template.exerciseIds.length)}
                 </Typography>

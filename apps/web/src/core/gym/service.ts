@@ -9,6 +9,7 @@ import {
   type SessionSet,
   type SharedWorkoutExercise,
   type TrackingType,
+  type WorkoutColor,
   type WorkoutSession,
   type WorkoutTemplate,
 } from '@branz/contracts';
@@ -27,9 +28,11 @@ import {
 import { assertGymInvariants, assertSessionInvariants } from './invariants';
 import { duplicateTemplateName } from './template-draft';
 import * as transitions from './transitions';
+import { nextWorkoutColor } from './workout-color';
 
 export interface CreateTemplateInput {
   readonly name: string;
+  readonly color?: WorkoutColor;
   readonly exerciseIds: readonly string[];
 }
 
@@ -173,11 +176,11 @@ export function createGymService(storage: Storage): GymService {
 
   async function putValidatedTemplate(
     writer: TemplateWriter,
+    existing: readonly WorkoutTemplate[],
     candidate: WorkoutTemplate,
     replaceId?: string,
   ): Promise<WorkoutTemplate> {
     const exercises = await writer.exercises.list();
-    const existing = await writer.workoutTemplates.list();
     let nextTemplates: WorkoutTemplate[];
     if (replaceId === undefined) {
       nextTemplates = [...existing, candidate];
@@ -358,16 +361,18 @@ export function createGymService(storage: Storage): GymService {
         storage.gym
           .scope(['exercises', 'workoutTemplates'])
           .write(async (writer) => {
+            const existing = await writer.workoutTemplates.list();
             const timestamp = clock.nextTimestamp();
             const candidate = workoutTemplateSchema.parse({
               id: clock.createId(),
               name: input.name,
+              color: input.color ?? nextWorkoutColor(existing),
               exerciseIds: [...input.exerciseIds],
               createdAt: timestamp,
               updatedAt: timestamp,
               deletedAt: null,
             });
-            return putValidatedTemplate(writer, candidate);
+            return putValidatedTemplate(writer, existing, candidate);
           }),
       );
     },
@@ -377,20 +382,22 @@ export function createGymService(storage: Storage): GymService {
         storage.gym
           .scope(['exercises', 'workoutTemplates'])
           .write(async (writer) => {
-            const existing = await writer.workoutTemplates.get(id);
-            if (!existing || existing.deletedAt !== null) {
+            const existing = await writer.workoutTemplates.list();
+            const template = existing.find((entry) => entry.id === id);
+            if (!template || template.deletedAt !== null) {
               throw new GymNotFoundError(
                 'Workout template not found.',
                 'template',
               );
             }
             const candidate = workoutTemplateSchema.parse({
-              ...existing,
+              ...template,
               name: input.name,
+              color: input.color ?? template.color,
               exerciseIds: [...input.exerciseIds],
               updatedAt: clock.nextTimestamp(),
             });
-            return putValidatedTemplate(writer, candidate, id);
+            return putValidatedTemplate(writer, existing, candidate, id);
           }),
       );
     },
@@ -400,7 +407,8 @@ export function createGymService(storage: Storage): GymService {
         storage.gym
           .scope(['exercises', 'workoutTemplates'])
           .write(async (writer) => {
-            const source = await writer.workoutTemplates.get(id);
+            const existing = await writer.workoutTemplates.list();
+            const source = existing.find((entry) => entry.id === id);
             if (!source || source.deletedAt !== null) {
               throw new GymNotFoundError(
                 'Workout template not found.',
@@ -411,12 +419,13 @@ export function createGymService(storage: Storage): GymService {
             const candidate = workoutTemplateSchema.parse({
               id: clock.createId(),
               name: options.name ?? duplicateTemplateName(source.name),
+              color: nextWorkoutColor(existing),
               exerciseIds: [...(options.exerciseIds ?? source.exerciseIds)],
               createdAt: timestamp,
               updatedAt: timestamp,
               deletedAt: null,
             });
-            return putValidatedTemplate(writer, candidate);
+            return putValidatedTemplate(writer, existing, candidate);
           }),
       );
     },

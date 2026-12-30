@@ -2,8 +2,33 @@ import { z } from 'zod';
 
 export const RECORD_NAME_MAX_LENGTH = 120;
 
-export function normalizeExerciseName(name: string): string {
+function normalizeNameKey(name: string): string {
   return name.trim().normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function normalizeExerciseName(name: string): string {
+  return normalizeNameKey(name);
+}
+
+export const WORKOUT_COLORS = [
+  'rose',
+  'coral',
+  'amber',
+  'sage',
+  'teal',
+  'sky',
+  'violet',
+] as const;
+export const workoutColorSchema = z.enum(WORKOUT_COLORS);
+export type WorkoutColor = z.infer<typeof workoutColorSchema>;
+
+export function workoutColorFromName(name: string): WorkoutColor {
+  const key = normalizeNameKey(name);
+  let hash = 0;
+  for (const character of key) {
+    hash = (hash * 31 + character.codePointAt(0)!) >>> 0;
+  }
+  return WORKOUT_COLORS[hash % WORKOUT_COLORS.length]!;
 }
 
 const exerciseIdSchema = z.string().trim().min(1).max(200);
@@ -37,14 +62,22 @@ export const exerciseRecordSchema = z
   );
 export type ExerciseRecord = z.infer<typeof exerciseRecordSchema>;
 
-export const workoutTemplateSchema = z.object({
+const workoutTemplateRecordSchema = z.object({
   id: z.uuid(),
   name: recordNameSchema,
+  color: workoutColorSchema.optional(),
   exerciseIds: z.array(exerciseIdSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   deletedAt: z.iso.datetime().nullable(),
 });
+
+export const workoutTemplateSchema = workoutTemplateRecordSchema.transform(
+  (template) => ({
+    ...template,
+    color: template.color ?? workoutColorFromName(template.name),
+  }),
+);
 export type WorkoutTemplate = z.infer<typeof workoutTemplateSchema>;
 
 export const sessionSetSchema = z.object({
@@ -101,16 +134,24 @@ export function isSessionSetComplete(
 export const workoutSessionStatusSchema = z.enum(['active', 'completed']);
 export type WorkoutSessionStatus = z.infer<typeof workoutSessionStatusSchema>;
 
-export const workoutSessionSchema = z.object({
+const workoutSessionRecordSchema = z.object({
   id: z.uuid(),
   templateId: z.uuid().nullable(),
   name: recordNameSchema,
+  color: workoutColorSchema.optional(),
   status: workoutSessionStatusSchema,
   startedAt: z.iso.datetime(),
   completedAt: z.iso.datetime().nullable(),
   updatedAt: z.iso.datetime(),
   exercises: z.array(sessionExerciseSchema),
 });
+
+export const workoutSessionSchema = workoutSessionRecordSchema.transform(
+  (session) => ({
+    ...session,
+    color: session.color ?? workoutColorFromName(session.name),
+  }),
+);
 export type WorkoutSession = z.infer<typeof workoutSessionSchema>;
 
 export interface GymRecords {

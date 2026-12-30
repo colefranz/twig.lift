@@ -1,22 +1,28 @@
-import { RECORD_NAME_MAX_LENGTH, type WorkoutTemplate } from '@branz/contracts';
+import {
+  RECORD_NAME_MAX_LENGTH,
+  type WorkoutColor,
+  type WorkoutTemplate,
+} from '@branz/contracts';
 import { moveToIndex } from './ordering';
 
 export const DUPLICATE_NAME_SUFFIX = ' (Copy)';
 
 export interface WorkoutDraft {
   readonly name: string;
+  readonly color: WorkoutColor;
   readonly exerciseIds: readonly string[];
 }
 
-export function emptyDraft(): WorkoutDraft {
-  return { name: '', exerciseIds: [] };
+export function emptyDraft(color: WorkoutColor): WorkoutDraft {
+  return { name: '', color, exerciseIds: [] };
 }
 
 export function draftFromTemplate(
-  template: Pick<WorkoutTemplate, 'name' | 'exerciseIds'>,
+  template: Pick<WorkoutTemplate, 'name' | 'color' | 'exerciseIds'>,
 ): WorkoutDraft {
   return {
     name: template.name,
+    color: template.color,
     exerciseIds: [...template.exerciseIds],
   };
 }

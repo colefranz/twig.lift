@@ -130,6 +130,7 @@ export function startSession(
     id: clock.createId(),
     templateId: template.id,
     name: template.name,
+    color: template.color,
     status: 'active',
     startedAt,
     completedAt: null,

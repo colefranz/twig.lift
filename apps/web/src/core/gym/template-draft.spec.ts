@@ -15,10 +15,22 @@ import {
 
 describe('workout drafts', () => {
   it('creates empty drafts and copies templates', () => {
-    expect(emptyDraft()).toEqual({ name: '', exerciseIds: [] });
-    const source = { name: 'Push Day', exerciseIds: ['ex-a', 'ex-b'] };
+    expect(emptyDraft('amber')).toEqual({
+      name: '',
+      color: 'amber',
+      exerciseIds: [],
+    });
+    const source = {
+      name: 'Push Day',
+      color: 'teal' as const,
+      exerciseIds: ['ex-a', 'ex-b'],
+    };
     const draft = draftFromTemplate(source);
-    expect(draft).toEqual({ name: 'Push Day', exerciseIds: ['ex-a', 'ex-b'] });
+    expect(draft).toEqual({
+      name: 'Push Day',
+      color: 'teal',
+      exerciseIds: ['ex-a', 'ex-b'],
+    });
     expect(draft.exerciseIds).not.toBe(source.exerciseIds);
   });
 
@@ -34,14 +46,22 @@ describe('workout drafts', () => {
       `Name must be ${RECORD_NAME_MAX_LENGTH} characters or fewer.`,
     );
     expect(workoutNameError('  Push Day  ')).toBeNull();
-    expect(canSaveDraft({ name: 'Push Day', exerciseIds: [] })).toBe(false);
-    expect(canSaveDraft({ name: '   ', exerciseIds: ['ex-a'] })).toBe(false);
-    const ready = { name: 'Push Day', exerciseIds: ['ex-a'] };
+    expect(
+      canSaveDraft({ name: 'Push Day', color: 'rose', exerciseIds: [] }),
+    ).toBe(false);
+    expect(
+      canSaveDraft({ name: '   ', color: 'rose', exerciseIds: ['ex-a'] }),
+    ).toBe(false);
+    const ready = {
+      name: 'Push Day',
+      color: 'rose' as const,
+      exerciseIds: ['ex-a'],
+    };
     expect(canSaveDraft(ready)).toBe(true);
   });
 
   it('adds and removes exercises in order without duplicates or blanks', () => {
-    let draft = emptyDraft();
+    let draft = emptyDraft('rose');
     draft = addExercise(draft, 'ex-a');
     draft = addExercise(draft, 'ex-b');
     expect(draft.exerciseIds).toEqual(['ex-a', 'ex-b']);
@@ -56,7 +76,11 @@ describe('workout drafts', () => {
   });
 
   it('reorders exercises without mutating the draft', () => {
-    const draft = { name: 'Push Day', exerciseIds: ['ex-a', 'ex-b', 'ex-c'] };
+    const draft = {
+      name: 'Push Day',
+      color: 'rose' as const,
+      exerciseIds: ['ex-a', 'ex-b', 'ex-c'],
+    };
     expect(moveExercise(draft, 'ex-c', 0).exerciseIds).toEqual([
       'ex-c',
       'ex-a',

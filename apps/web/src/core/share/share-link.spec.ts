@@ -47,6 +47,7 @@ function workoutTemplate(
   return {
     id,
     name,
+    color: 'rose',
     exerciseIds,
     createdAt: TIMESTAMP,
     updatedAt: TIMESTAMP,

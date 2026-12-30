@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import {
   RECORD_NAME_MAX_LENGTH,
+  WORKOUT_COLORS,
   normalizeExerciseName,
   type TrackingType,
 } from '@branz/contracts';
@@ -409,12 +410,78 @@ describe('templates', () => {
     ).rejects.toBeInstanceOf(GymNotFoundError);
   });
 
+  it('auto-assigns unused colors, cycles least-used, and frees deleted colors', async () => {
+    const { storage, gym } = trackService();
+    await addExercise(storage, 'ex-a', 'Exercise A');
+
+    const created = [];
+    for (let index = 0; index < 8; index += 1) {
+      created.push(
+        await gym.createTemplate({
+          name: `Day ${index + 1}`,
+          exerciseIds: ['ex-a'],
+        }),
+      );
+    }
+    expect(created.map((template) => template.color)).toEqual([
+      ...WORKOUT_COLORS,
+      'rose',
+    ]);
+
+    await gym.softDeleteTemplate(created[1]!.id);
+    const next = await gym.createTemplate({
+      name: 'Reclaimed',
+      exerciseIds: ['ex-a'],
+    });
+    expect(next.color).toBe('coral');
+  });
+
+  it('honors manual colors, copies them to sessions, and duplicates with a fresh color', async () => {
+    const { storage, gym } = trackService();
+    await addExercise(storage, 'ex-a', 'Exercise A');
+
+    const template = await gym.createTemplate({
+      name: 'Push Day',
+      color: 'violet',
+      exerciseIds: ['ex-a'],
+    });
+    expect(template.color).toBe('violet');
+
+    const duplicateOverride = await gym.createTemplate({
+      name: 'Another Push',
+      color: 'violet',
+      exerciseIds: ['ex-a'],
+    });
+    expect(duplicateOverride.color).toBe('violet');
+
+    const started = await gym.startSession(template.id);
+    expect(started.color).toBe('violet');
+
+    const recolored = await gym.updateTemplate(template.id, {
+      name: 'Push Day',
+      color: 'teal',
+      exerciseIds: ['ex-a'],
+    });
+    expect(recolored.color).toBe('teal');
+    expect((await gym.getActiveSession())!.color).toBe('violet');
+
+    const kept = await gym.updateTemplate(template.id, {
+      name: 'Push Day Renamed',
+      exerciseIds: ['ex-a'],
+    });
+    expect(kept.color).toBe('teal');
+
+    const copy = await gym.duplicateTemplate(template.id);
+    expect(copy.color).toBe('rose');
+  });
+
   it('breaks creation-order ties deterministically by template id', async () => {
     const { storage, gym } = trackService();
     await addExercise(storage, 'ex-a', 'Exercise A');
     const firstId = '00000000-0000-4000-8000-000000000201';
     const secondId = '00000000-0000-4000-8000-000000000202';
     const base = {
+      color: 'rose' as const,
       exerciseIds: ['ex-a'],
       createdAt: TIMESTAMP,
       updatedAt: TIMESTAMP,

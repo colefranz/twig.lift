@@ -69,6 +69,7 @@ const builtInExercise: ExerciseRecord = {
 const liveTemplate: WorkoutTemplate = {
   id: LIVE_TEMPLATE_ID,
   name: 'Fixture Push',
+  color: 'rose',
   exerciseIds: ['barbell-bench-press', CUSTOM_EXERCISE_ID],
   createdAt: CREATED_AT,
   updatedAt: '2026-01-02T00:00:00.000Z',
@@ -78,6 +79,7 @@ const liveTemplate: WorkoutTemplate = {
 const deletedTemplate: WorkoutTemplate = {
   id: DELETED_TEMPLATE_ID,
   name: 'Deleted Fixture Split',
+  color: 'sage',
   exerciseIds: ['barbell-bench-press'],
   createdAt: CREATED_AT,
   updatedAt: '2026-01-03T00:00:00.000Z',
@@ -88,6 +90,7 @@ const activeSession: WorkoutSession = {
   id: ACTIVE_SESSION_ID,
   templateId: LIVE_TEMPLATE_ID,
   name: 'Fixture Push',
+  color: 'rose',
   status: 'active',
   startedAt: '2026-01-04T10:00:00.000Z',
   completedAt: null,
@@ -114,6 +117,7 @@ const completedSession: WorkoutSession = {
   id: COMPLETED_SESSION_ID,
   templateId: null,
   name: 'Completed Fixture',
+  color: 'sky',
   status: 'completed',
   startedAt: '2026-01-02T10:00:00.000Z',
   completedAt: '2026-01-02T11:00:00.000Z',
