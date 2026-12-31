@@ -100,6 +100,15 @@ export function WorkoutCard({
               }}
             >
               <Box sx={{ flex: 1, minWidth: 0 }}>
+                {suggested ? (
+                  <Typography
+                    variant="overline"
+                    component="p"
+                    sx={{ mb: 0.25, color: 'text.secondary' }}
+                  >
+                    Suggested
+                  </Typography>
+                ) : null}
                 <Stack
                   direction="row"
                   spacing={1}
@@ -114,28 +123,6 @@ export function WorkoutCard({
                   <Typography component="h2" variant="subtitle1">
                     {template.name}
                   </Typography>
-                  {suggested ? (
-                    <Box
-                      component="span"
-                      sx={{
-                        px: 1,
-                        py: 0.125,
-                        borderRadius: 999,
-                        border: 1,
-                        borderColor: (theme) =>
-                          alpha(theme.palette.primary.main, 0.55),
-                        backgroundColor: (theme) =>
-                          alpha(theme.palette.primary.main, 0.12),
-                        color: 'primary.light',
-                        fontSize: '0.72rem',
-                        fontWeight: 600,
-                        lineHeight: 1.5,
-                        flexShrink: 0,
-                      }}
-                    >
-                      Suggested
-                    </Box>
-                  ) : null}
                 </Stack>
                 <Typography
                   variant="body2"

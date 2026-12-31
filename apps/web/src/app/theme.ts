@@ -89,6 +89,11 @@ export const theme = createTheme({
       color: themeColors.inkMuted,
       fontVariantNumeric: 'tabular-nums',
     },
+    overline: {
+      fontSize: '0.65rem',
+      lineHeight: 1.2,
+      letterSpacing: '0.08em',
+    },
     button: {
       textTransform: 'none',
       fontWeight: 600,
