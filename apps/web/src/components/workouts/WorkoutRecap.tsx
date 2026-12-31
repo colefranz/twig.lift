@@ -57,7 +57,7 @@ export function WorkoutRecap({
           sx={{
             p: 2.5,
             textAlign: 'center',
-            borderColor: 'primary.main',
+            borderColor: 'primary.light',
             backgroundColor: 'background.paper',
           }}
         >

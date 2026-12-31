@@ -124,7 +124,7 @@ export function ExerciseCombobox({
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 1,
-              color: option.type === 'create' ? 'primary.main' : undefined,
+              color: option.type === 'create' ? 'primary.light' : undefined,
             }}
           >
             <span>{option.label}</span>
@@ -149,7 +149,7 @@ export function ExerciseCombobox({
                 <>
                   <InputAdornment
                     position="start"
-                    sx={{ color: 'primary.main' }}
+                    sx={{ color: 'primary.light' }}
                   >
                     <AddIcon fontSize="small" />
                   </InputAdornment>
@@ -161,13 +161,13 @@ export function ExerciseCombobox({
           sx={{
             '& .MuiOutlinedInput-root': {
               backgroundColor: (theme) =>
-                alpha(theme.palette.primary.main, 0.06),
+                alpha(theme.palette.primary.light, 0.06),
               '& .MuiOutlinedInput-notchedOutline': {
                 borderStyle: 'dashed',
-                borderColor: (theme) => alpha(theme.palette.primary.main, 0.5),
+                borderColor: (theme) => alpha(theme.palette.primary.light, 0.5),
               },
               '&:hover .MuiOutlinedInput-notchedOutline': {
-                borderColor: 'primary.main',
+                borderColor: 'primary.light',
               },
             },
           }}

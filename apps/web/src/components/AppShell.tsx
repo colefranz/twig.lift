@@ -95,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 sx={{
                   alignItems: 'center',
                   gap: 1,
-                  color: 'primary.main',
+                  color: 'primary.light',
                   textDecoration: 'none',
                   '&:hover': { color: 'primary.light' },
                 }}

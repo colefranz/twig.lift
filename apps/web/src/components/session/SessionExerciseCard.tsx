@@ -109,7 +109,7 @@ export function SessionExerciseCard({
                 sx={{
                   display: 'inline-flex',
                   flexShrink: 0,
-                  color: 'primary.main',
+                  color: 'primary.light',
                 }}
               >
                 <CheckIcon fontSize="small" />

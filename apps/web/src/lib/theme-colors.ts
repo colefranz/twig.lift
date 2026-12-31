@@ -2,9 +2,9 @@ import type { WorkoutColor } from '@branz/contracts';
 
 export const themeColors = {
   primary: {
-    main: '#B8834E', // Warm leather brown
-    light: '#D4A46F',
-    dark: '#9A6C3E',
+    main: '#7A4E2A', // Dark leather brown
+    light: '#C79A6A',
+    dark: '#5C3A1F',
   },
   secondary: {
     main: '#6E8278', // Weathered Sage Slate

@@ -60,11 +60,11 @@ interface ResumeBannerProps {
 function ResumeBanner({ session, onCancel }: ResumeBannerProps) {
   return (
     <Box component="section" aria-label="Active workout">
-      <Card variant="outlined" sx={{ borderColor: 'primary.main' }}>
+      <Card variant="outlined" sx={{ borderColor: 'primary.light' }}>
         <CardContent>
           <Stack direction="row" sx={{ alignItems: 'end', gap: 2 }}>
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-              <Typography variant="overline" color="primary">
+              <Typography variant="overline" color="primary.light">
                 In progress
               </Typography>
               <Typography component="h2" variant="subtitle1">

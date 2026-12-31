@@ -36,7 +36,7 @@ export const theme = createTheme({
     mode: 'dark',
     primary: {
       ...themeColors.primary,
-      contrastText: themeColors.canvas,
+      contrastText: themeColors.ink,
     },
     secondary: {
       ...themeColors.secondary,
@@ -149,6 +149,17 @@ export const theme = createTheme({
           style: containedButtonHover(themeColors.primary.dark),
         },
         {
+          props: { variant: 'text', color: 'primary' },
+          style: { color: themeColors.primary.light },
+        },
+        {
+          props: { variant: 'outlined', color: 'primary' },
+          style: {
+            color: themeColors.primary.light,
+            borderColor: themeColors.primary.light,
+          },
+        },
+        {
           props: { variant: 'contained', color: 'secondary' },
           style: containedButtonHover(themeColors.secondary.dark),
         },
@@ -165,7 +176,7 @@ export const theme = createTheme({
             borderColor: themeColors.border,
             transition: 'border-color 0.2s ease',
           },
-          '&.MuiInputBase-colorPrimary': inputAccent(themeColors.primary.main),
+          '&.MuiInputBase-colorPrimary': inputAccent(themeColors.primary.light),
           '&.MuiInputBase-colorSecondary': inputAccent(
             themeColors.secondary.main,
           ),
@@ -198,11 +209,11 @@ export const theme = createTheme({
           color: themeColors.inkMuted,
           transition: 'color 0.15s ease',
           '&:hover': {
-            color: themeColors.primary.main,
+            color: themeColors.primary.light,
           },
         },
         colorPrimary: {
-          color: themeColors.primary.main,
+          color: themeColors.primary.light,
           '&:hover': {
             color: themeColors.primary.light,
           },
@@ -275,7 +286,7 @@ export const theme = createTheme({
           color: themeColors.inkMuted,
           '&.Mui-selected': {
             backgroundColor: themeColors.primary.main,
-            color: themeColors.canvas,
+            color: themeColors.ink,
             borderColor: themeColors.primary.main,
             '&:hover': {
               backgroundColor: themeColors.primary.dark,

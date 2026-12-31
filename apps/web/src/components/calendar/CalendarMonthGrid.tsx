@@ -81,7 +81,7 @@ function tileRootStyles({
   isToday,
   selected,
 }: TileStateProps & { readonly theme: Theme }): CSSObject {
-  const primary = theme.palette.primary.main;
+  const primary = theme.palette.primary.light;
   const secondary = theme.palette.secondary.main;
   const borderWidth = isToday || selected ? 2 : 1;
   const borderColor = selected

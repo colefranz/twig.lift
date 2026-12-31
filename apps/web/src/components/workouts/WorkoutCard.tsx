@@ -85,7 +85,8 @@ export function WorkoutCard({
         sx={
           suggested
             ? {
-                borderColor: (theme) => alpha(theme.palette.primary.main, 0.55),
+                borderColor: (theme) =>
+                  alpha(theme.palette.primary.light, 0.55),
               }
             : undefined
         }

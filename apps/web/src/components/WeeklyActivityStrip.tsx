@@ -92,7 +92,7 @@ export function WeeklyActivityStrip({ activity }: WeeklyActivityStripProps) {
                   borderRadius: (theme) => theme.shape.borderRadius,
                   borderStyle: 'solid',
                   borderWidth: day.isToday ? 2 : 1,
-                  borderColor: day.isToday ? 'primary.main' : 'divider',
+                  borderColor: day.isToday ? 'primary.light' : 'divider',
                   backgroundColor: 'background.paper',
                   color:
                     hasSessions || day.isToday

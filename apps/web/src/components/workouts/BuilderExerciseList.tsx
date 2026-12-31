@@ -11,7 +11,7 @@ const rowIn = (theme: Theme) => keyframes`
   from {
     opacity: 0;
     transform: translateY(-6px);
-    border-color: ${theme.palette.primary.main};
+    border-color: ${theme.palette.primary.light};
   }
   to {
     opacity: 1;
