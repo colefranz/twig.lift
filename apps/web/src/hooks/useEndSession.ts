@@ -36,6 +36,7 @@ export function useEndSession({
     action: () => Promise<WorkoutSession>,
     requestedRef: { current: boolean },
     fallbackMessage: string,
+    destination: (session: WorkoutSession) => string,
   ) => {
     if (ending || finishRequestedRef.current || cancelRequestedRef.current) {
       return;
@@ -45,8 +46,8 @@ export function useEndSession({
     onEndingChange(true);
     void (async () => {
       try {
-        await action();
-        router.replace('/home');
+        const session = await action();
+        router.replace(destination(session));
         requestedRef.current = false;
         onEndingChange(false);
       } catch (error: unknown) {
@@ -62,6 +63,7 @@ export function useEndSession({
       () => queue.finish(),
       finishRequestedRef,
       'Could not finish this workout.',
+      (session) => `/finish?id=${encodeURIComponent(session.id)}`,
     );
   };
 
@@ -89,6 +91,7 @@ export function useEndSession({
       () => queue.cancel(),
       cancelRequestedRef,
       'Could not cancel this workout.',
+      () => '/home',
     );
   };
 

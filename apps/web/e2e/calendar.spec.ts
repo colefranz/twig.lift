@@ -313,6 +313,10 @@ test('opens a single-workout day directly', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText('Bench Press', { exact: true })).toBeVisible();
   await expect(page.getByText('Squat', { exact: true })).toHaveCount(0);
+  const recap = page.getByRole('region', { name: 'Workout summary' });
+  await expect(recap).toContainText('320');
+  await expect(recap).toContainText('20m');
+  await expect(recap).toContainText('Exercises');
 });
 
 test('deletes a completed workout from its detail page', async ({ page }) => {

@@ -117,8 +117,21 @@ export function useSessionCommandQueue(): SessionCommandQueue {
     return enqueue(async () => {
       try {
         const completed = await requireService(service).finishSession();
-        await queryClient.cancelQueries({ queryKey: gymKeys.activeSession });
+        await Promise.all([
+          queryClient.cancelQueries({ queryKey: gymKeys.activeSession }),
+          queryClient.cancelQueries({ queryKey: gymKeys.completedSessions }),
+        ]);
         queryClient.setQueryData(gymKeys.activeSession, null);
+        queryClient.setQueryData<WorkoutSession[]>(
+          gymKeys.completedSessions,
+          (current) =>
+            current
+              ? [
+                  completed,
+                  ...current.filter((session) => session.id !== completed.id),
+                ]
+              : [completed],
+        );
         void queryClient.invalidateQueries({
           queryKey: gymKeys.completedSessions,
         });

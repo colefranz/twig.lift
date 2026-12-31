@@ -20,15 +20,22 @@ import type { RenderPage } from '../screen/page-model';
 import { SessionExerciseList } from '../session/SessionExerciseList';
 import { TrackingSetRow } from '../session/TrackingSetRow';
 import { useExpandedExerciseIds } from '../session/useExpandedExerciseIds';
+import { WorkoutRecap } from '../workouts/WorkoutRecap';
 import { DeleteSessionDialog } from './DeleteSessionDialog';
 
 interface SessionDetailProps {
   readonly session: WorkoutSession;
+  readonly history: readonly WorkoutSession[];
   readonly exercises: readonly ExerciseRecord[];
   readonly renderPage: RenderPage;
 }
 
-function SessionDetail({ session, exercises, renderPage }: SessionDetailProps) {
+function SessionDetail({
+  session,
+  history,
+  exercises,
+  renderPage,
+}: SessionDetailProps) {
   const router = useRouter();
   const deleteCompletedSession = useDeleteCompletedSession();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -86,6 +93,11 @@ function SessionDetail({ session, exercises, renderPage }: SessionDetailProps) {
         <Typography variant="body2" color="text.secondary">
           {formatSessionDate(session.completedAt ?? session.startedAt)}
         </Typography>
+        <WorkoutRecap
+          session={session}
+          history={history}
+          exercises={exercises}
+        />
         <SessionExerciseList
           exercises={visibleExercises}
           catalog={exercises}
@@ -160,8 +172,9 @@ export function CompletedSessionView({
     );
   }
 
+  const sessions = sessionsQuery.data ?? [];
   const session =
-    sessionsQuery.data?.find((candidate) => candidate.id === sessionId) ?? null;
+    sessions.find((candidate) => candidate.id === sessionId) ?? null;
 
   if (!session) {
     return renderStatus(
@@ -178,6 +191,7 @@ export function CompletedSessionView({
     <SessionDetail
       key={session.id}
       session={session}
+      history={sessions}
       exercises={exercisesQuery.data ?? []}
       renderPage={renderPage}
     />

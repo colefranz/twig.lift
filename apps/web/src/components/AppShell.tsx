@@ -39,6 +39,10 @@ function isOpeningPage(pathname: string): boolean {
   return pathname === '/' || pathname === '/info';
 }
 
+function isImmersivePage(pathname: string): boolean {
+  return pathname === '/finish';
+}
+
 function getActiveHref(pathname: string): string | false {
   const match = NAV_ITEMS.find(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
@@ -49,79 +53,82 @@ function getActiveHref(pathname: string): string | false {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = normalizePathname(stripBasePath(usePathname()));
   const started = useStarted();
-  const showNav = started === true && !isOpeningPage(pathname);
+  const immersive = isImmersivePage(pathname);
+  const showNav = started === true && !isOpeningPage(pathname) && !immersive;
   const activeHref = showNav ? getActiveHref(pathname) : false;
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
-      <Box
-        component="header"
-        sx={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 'appBar',
-          pt: SAFE_AREA_TOP,
-          pl: SAFE_AREA_LEFT,
-          pr: SAFE_AREA_RIGHT,
-          backgroundColor: 'background.default',
-          borderBottom: 1,
-          borderColor: 'divider',
-        }}
-      >
-        <Stack
-          direction="row"
+      {!immersive && (
+        <Box
+          component="header"
           sx={{
-            width: '100%',
-            maxWidth: 600,
-            mx: 'auto',
-            px: 2,
-            height: APP_HEADER_HEIGHT,
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 2,
+            position: 'sticky',
+            top: 0,
+            zIndex: 'appBar',
+            pt: SAFE_AREA_TOP,
+            pl: SAFE_AREA_LEFT,
+            pr: SAFE_AREA_RIGHT,
+            backgroundColor: 'background.default',
+            borderBottom: 1,
+            borderColor: 'divider',
           }}
         >
-          <Stack direction="row" sx={{ alignItems: 'center', gap: 2 }}>
-            <Stack
-              direction="row"
-              component={Link}
-              href="/info"
-              sx={{
-                alignItems: 'center',
-                gap: 1,
-                color: 'primary.main',
-                textDecoration: 'none',
-                '&:hover': { color: 'primary.light' },
-              }}
-            >
-              <BrandMark size={26} alt="" />
-              <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                twig.lift
-              </Typography>
-            </Stack>
-            {showNav && (
-              <Box
-                component="nav"
-                aria-label="Primary"
-                sx={{ display: { xs: 'none', md: 'flex' } }}
+          <Stack
+            direction="row"
+            sx={{
+              width: '100%',
+              maxWidth: 600,
+              mx: 'auto',
+              px: 2,
+              height: APP_HEADER_HEIGHT,
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 2,
+            }}
+          >
+            <Stack direction="row" sx={{ alignItems: 'center', gap: 2 }}>
+              <Stack
+                direction="row"
+                component={Link}
+                href="/info"
+                sx={{
+                  alignItems: 'center',
+                  gap: 1,
+                  color: 'primary.main',
+                  textDecoration: 'none',
+                  '&:hover': { color: 'primary.light' },
+                }}
               >
-                <Tabs value={activeHref} sx={{ minHeight: 48 }}>
-                  {NAV_ITEMS.map((item) => (
-                    <Tab
-                      key={item.href}
-                      component={Link}
-                      href={item.href}
-                      value={item.href}
-                      label={item.label}
-                      sx={{ minHeight: 48 }}
-                    />
-                  ))}
-                </Tabs>
-              </Box>
-            )}
+                <BrandMark size={26} alt="" />
+                <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                  twig.lift
+                </Typography>
+              </Stack>
+              {showNav && (
+                <Box
+                  component="nav"
+                  aria-label="Primary"
+                  sx={{ display: { xs: 'none', md: 'flex' } }}
+                >
+                  <Tabs value={activeHref} sx={{ minHeight: 48 }}>
+                    {NAV_ITEMS.map((item) => (
+                      <Tab
+                        key={item.href}
+                        component={Link}
+                        href={item.href}
+                        value={item.href}
+                        label={item.label}
+                        sx={{ minHeight: 48 }}
+                      />
+                    ))}
+                  </Tabs>
+                </Box>
+              )}
+            </Stack>
           </Stack>
-        </Stack>
-      </Box>
+        </Box>
+      )}
 
       <Box
         component="main"

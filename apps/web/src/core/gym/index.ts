@@ -13,3 +13,4 @@ export * from './template-history';
 export * from './transitions';
 export * from './weekly-activity';
 export * from './workout-color';
+export * from './workout-summary';

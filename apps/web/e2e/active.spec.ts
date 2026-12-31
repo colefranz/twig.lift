@@ -631,6 +631,14 @@ test('finishes the workout, cleans up rows, and shows last performance next time
   await expect(setInput(page, 'Bench Press set 1 drop 1 weight')).toBeVisible();
 
   await button(page, 'Finish').click();
+  await expect(page).toHaveURL(/\/finish\/?\?id=/);
+  await expect(
+    page.getByRole('heading', { name: 'You did it!', exact: true }),
+  ).toBeVisible();
+  const recap = page.getByRole('region', { name: 'Workout summary' });
+  await expect(recap).toContainText('1,080');
+  await expect(recap).toContainText('Reps');
+  await page.getByRole('link', { name: 'Done', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/?$/);
   await expect(article(page, 'Push Day')).toBeVisible();
   await expect(
@@ -718,6 +726,8 @@ test('commits prefilled weight and reps before finishing', async ({ page }) => {
   await expect(setInput(page, 'Bench Press set 1 weight')).toHaveValue('135');
   await setInput(page, 'Bench Press set 1 reps').fill('8');
   await button(page, 'Finish').click();
+  await expect(page).toHaveURL(/\/finish\/?\?id=/);
+  await page.getByRole('link', { name: 'Done', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/?$/);
   await expect(article(page, 'Push Day')).toBeVisible();
 
@@ -850,6 +860,8 @@ test('finishes once after a blur commit when Finish is double-clicked', async ({
   await setInput(page, 'Bench Press set 1 weight').fill('135');
   await button(page, 'Finish').dblclick();
 
+  await expect(page).toHaveURL(/\/finish\/?\?id=/);
+  await page.getByRole('link', { name: 'Done', exact: true }).click();
   await expect(page).toHaveURL(/\/home\/?$/);
   await expect(article(page, 'Push Day')).toBeVisible();
 
@@ -865,6 +877,30 @@ test('finishes once after a blur commit when Finish is double-clicked', async ({
     reps: null,
     parentSetId: null,
   });
+});
+
+test('shows personal records on the finish screen and workout detail', async ({
+  page,
+}) => {
+  await openActive(page, buildSnapshot({ history: true }));
+  await expectActiveHeading(page, 'Push Day');
+
+  await setInput(page, 'Bench Press set 1 weight').fill('145');
+  await setInput(page, 'Bench Press set 1 reps').fill('8');
+  await button(page, 'Finish').click();
+  await expect(page).toHaveURL(/\/finish\/?\?id=/);
+
+  const finishRecap = page.getByRole('region', { name: 'Workout summary' });
+  await expect(finishRecap).toContainText('New bests');
+  await expect(finishRecap).toContainText('Bench Press · 145');
+
+  await page.getByRole('link', { name: 'View workout', exact: true }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`.*/calendar/session/?\\?id=${ACTIVE_SESSION_ID}$`),
+  );
+  const detailRecap = page.getByRole('region', { name: 'Workout summary' });
+  await expect(detailRecap).toContainText('1,160');
+  await expect(detailRecap).toContainText('Bench Press · 145');
 });
 
 test('cancels the active workout after confirmation', async ({ page }) => {
