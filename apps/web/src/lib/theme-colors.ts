@@ -2,9 +2,9 @@ import type { WorkoutColor } from '@branz/contracts';
 
 export const themeColors = {
   primary: {
-    main: '#C26D76', // Dusty Rose / Muted Oxblood Pink
-    light: '#D98E96',
-    dark: '#9B4F58',
+    main: '#B8834E', // Warm leather brown
+    light: '#D4A46F',
+    dark: '#9A6C3E',
   },
   secondary: {
     main: '#6E8278', // Weathered Sage Slate
@@ -12,11 +12,11 @@ export const themeColors = {
     dark: '#52635A',
   },
   success: '#6E8278', // Harmonized with sage slate
-  warning: '#C99A5B', // Warm earthy ochre
+  warning: '#D9A441', // Golden ochre
   info: '#6E8FA3', // Muted slate blue
   error: '#B54D4D', // Deep brick red
   canvas: '#111011', // Deep warm charcoal
-  surface: '#181617', // Slightly rosy-warm dark surface
+  surface: '#181617', // Slightly warm dark surface
   ink: '#F0ECEC', // Soft warm off-white
   inkMuted: '#9E9091', // Muted dusty stone
   border: '#2D282A', // Subtle border tuned to surface
@@ -28,7 +28,7 @@ export const workoutColors: Record<
   WorkoutColor,
   { readonly label: string; readonly main: string }
 > = {
-  rose: { label: 'Rose', main: themeColors.primary.main },
+  rose: { label: 'Rose', main: '#C26D76' },
   coral: { label: 'Coral', main: '#D07A55' },
   amber: { label: 'Amber', main: themeColors.warning },
   sage: { label: 'Sage', main: themeColors.secondary.main },
